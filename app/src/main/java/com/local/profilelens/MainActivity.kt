@@ -419,7 +419,8 @@ class MainActivity : Activity() {
         switchPage("photo"); statusText.text = "Photo upload ho rahi hai..."; progressBar.visibility = View.VISIBLE
         Thread {
             try {
-                val raw = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } ?: throw Exception("Photo read failed")
+                val decoded = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } ?: throw Exception("Photo read failed")
+                val raw = cropFaceOnly(decoded)
                 val maxD = if (swStripMeta.isChecked) 900 else 1280
                 val bmp = if (raw.width <= maxD && raw.height <= maxD) raw else {
                     val sc = maxD.toFloat() / maxOf(raw.width, raw.height).toFloat()
@@ -443,6 +444,28 @@ class MainActivity : Activity() {
                 runOnUiThread { progressBar.visibility = View.GONE; statusText.text = "Error: ${e.message}" }
             }
         }.start()
+    }
+
+    private fun cropFaceOnly(src: Bitmap): Bitmap {
+        try {
+            val evenW = if (src.width % 2 == 0) src.width else src.width - 1
+            if (evenW < 20 || src.height < 20) return src
+            val rgb = Bitmap.createBitmap(evenW, src.height, Bitmap.Config.RGB_565)
+            Canvas(rgb).drawBitmap(src, 0f, 0f, null)
+            val faces = arrayOfNulls<android.media.FaceDetector.Face>(1)
+            val found = android.media.FaceDetector(evenW, src.height, 1).findFaces(rgb, faces)
+            if (found > 0 && faces[0] != null) {
+                val mid = PointF()
+                faces[0]!!.getMidPoint(mid)
+                val pad = faces[0]!!.eyesDistance() * 2.1f
+                val l = maxOf(0, (mid.x - pad).toInt())
+                val t = maxOf(0, (mid.y - pad * 1.15f).toInt())
+                val r = minOf(src.width, (mid.x + pad).toInt())
+                val b = minOf(src.height, (mid.y + pad * 1.25f).toInt())
+                if (r - l > 40 && b - t > 40) return Bitmap.createBitmap(src, l, t, r - l, b - t)
+            }
+        } catch (_: Exception) {}
+        return src
     }
 
     private fun runNameOsint() {
