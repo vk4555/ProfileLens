@@ -462,6 +462,7 @@ class MainActivity : Activity() {
 
         root.addView(mainCol); setContentView(root)
         renderSavedGames(); showTab("boost"); refreshStatus()
+        UpdateManager.checkForUpdates(this, silent = true)
     }
 
     private fun openAddGameDialog() {
