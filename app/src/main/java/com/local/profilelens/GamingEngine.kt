@@ -11,11 +11,10 @@ import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.BatteryManager
-import android.os.Handler
 import android.os.IBinder
-import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.provider.Settings
+import android.view.Choreographer
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.WindowManager
@@ -31,9 +30,12 @@ object GamingEngine {
     enum class Mode { AUTO, ROOT, SHIZUKU, STANDARD }
 
     private var overlayView: TextView? = null
+    private var overlayBg: GradientDrawable? = null
     private var crosshairView: TextView? = null
-    private var hudHandler: Handler? = null
+    private var fpsFrameCallback: Choreographer.FrameCallback? = null
+    private var currentLiveFps = 0
     private const val GIFT_SECRET = "RIYAL_ROGHUB_VIP_2026"
+    private val CROSSHAIRS = listOf("⊕", "┼", "◉", "⌖")
 
     fun hasRoot(): Boolean {
         return try {
@@ -108,6 +110,11 @@ object GamingEngine {
         return mapOf("ram" to "${freeMb}MB / ${totalMb}MB", "temp" to "${temp}°C", "hz" to "${hz}Hz")
     }
 
+    fun getLiveFps(ctx: Context): Int {
+        if (currentLiveFps > 0) return currentLiveFps
+        return getTelemetry(ctx)["hz"]?.replace("Hz", "")?.toIntOrNull() ?: 60
+    }
+
     fun boostRamStandard(ctx: Context): String {
         val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         var killed = 0
@@ -180,40 +187,64 @@ object GamingEngine {
         return digest.joinToString("") { "%02X".format(it) }.take(4)
     }
 
-    private var currentLiveFps = 0
-    private var fpsFrameCallback: android.view.Choreographer.FrameCallback? = null
+    private fun fpsColor(fps: Int): Int {
+        return when {
+            fps >= 50 -> Color.parseColor("#10B981")
+            fps >= 35 -> Color.parseColor("#F59E0B")
+            else -> Color.parseColor("#FF1E42")
+        }
+    }
 
-    fun getLiveFps(ctx: Context): Int {
-        if (currentLiveFps > 0) return currentLiveFps
-        return getTelemetry(ctx)["hz"]?.replace("Hz", "")?.toIntOrNull() ?: 60
+    fun cycleHudSize(ctx: Context): String {
+        val p = ctx.getSharedPreferences("rog_hub_prefs", Context.MODE_PRIVATE)
+        val next = (p.getInt("hud_size", 1) + 1) % 3
+        p.edit().putInt("hud_size", next).apply()
+        applyHudSize(ctx, next)
+        val label = when (next) { 0 -> "SMALL"; 1 -> "MEDIUM"; else -> "LARGE" }
+        return "Floating HUD Size: $label"
+    }
+
+    private fun applyHudSize(ctx: Context, level: Int) {
+        val tv = overlayView ?: return
+        val d = ctx.resources.displayMetrics.density
+        when (level) {
+            0 -> { tv.textSize = 10.5f; tv.setPadding((16 * d).toInt(), (8 * d).toInt(), (16 * d).toInt(), (8 * d).toInt()) }
+            1 -> { tv.textSize = 13f; tv.setPadding((24 * d).toInt(), (12 * d).toInt(), (24 * d).toInt(), (12 * d).toInt()) }
+            else -> { tv.textSize = 15.5f; tv.setPadding((32 * d).toInt(), (16 * d).toInt(), (32 * d).toInt(), (16 * d).toInt()) }
+        }
     }
 
     fun toggleFloatingHud(ctx: Context): String {
         val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
         if (overlayView != null) {
-            hudHandler?.removeCallbacksAndMessages(null)
             fpsFrameCallback?.let {
-                try { android.view.Choreographer.getInstance().removeFrameCallback(it) } catch (_: Exception) {}
+                try { Choreographer.getInstance().removeFrameCallback(it) } catch (_: Exception) {}
             }
             fpsFrameCallback = null
             currentLiveFps = 0
             try { wm.removeView(overlayView) } catch (_: Exception) {}
             overlayView = null
-            return "Floating Gaming HUD OFF"
+            overlayBg = null
+            return "Floating FPS HUD OFF"
         }
         if (!Settings.canDrawOverlays(ctx)) return "NEED_OVERLAY_PERM"
-        val th = ThemeManager.getActiveTheme(ctx)
-        val tv = TextView(ctx).apply {
-            textSize = 13f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(th.accent)
-            setPadding(28, 14, 28, 14)
-            background = GradientDrawable().apply {
-                setColor(Color.argb(225, 8, 8, 16))
-                cornerRadius = 26f
-                setStroke(2, th.primary)
-            }
+        val initFps = getLiveFps(ctx)
+        val initCol = fpsColor(initFps)
+        val bg = GradientDrawable().apply {
+            setColor(Color.argb(228, 8, 8, 16))
+            cornerRadius = 26f
+            setStroke(2, initCol)
         }
+        val tv = TextView(ctx).apply {
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(initCol)
+            background = bg
+        }
+        overlayView = tv
+        overlayBg = bg
+        val sizeLvl = ctx.getSharedPreferences("rog_hub_prefs", Context.MODE_PRIVATE).getInt("hud_size", 1)
+        applyHudSize(ctx, sizeLvl)
+
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -226,63 +257,47 @@ object GamingEngine {
         tv.setOnTouchListener { _, ev ->
             when (ev.action) {
                 MotionEvent.ACTION_DOWN -> { ix = params.x; iy = params.y; tx = ev.rawX; ty = ev.rawY; true }
-                MotionEvent.ACTION_MOVE -> { params.x = ix + (ev.rawX - tx).toInt(); params.y = iy + (ev.rawY - ty).toInt(); wm.updateViewLayout(tv, params); true }
-                else -> false
-            }
-        }
-        wm.addView(tv, params)
-        overlayView = tv
+                MotionEvent.ACTION_MOVE -> { params.x = ix + (ev.rawX - tx).toInt(); params.y = iy + (ev.rawY -
 
-        var frameCount = 0
-        var lastNs = System.nanoTime()
-        val cb = object : android.view.Choreographer.FrameCallback {
-            override fun doFrame(frameTimeNanos: Long) {
-                if (overlayView == null) return
-                frameCount++
-                val diffMs = (frameTimeNanos - lastNs) / 1_000_000L
-                if (diffMs >= 1000L) {
-                    currentLiveFps = ((frameCount * 1000L) / diffMs).toInt().coerceIn(1, 144)
-                    frameCount = 0
-                    lastNs = frameTimeNanos
-                    val t = getTelemetry(ctx)
-                    overlayView?.text = "ROG LIVE • ${currentLiveFps} FPS • ${t["temp"]} • RAM ${t["ram"]?.substringBefore(" ")}"
-                }
-                android.view.Choreographer.getInstance().postFrameCallback(this)
-            }
-        }
-        fpsFrameCallback = cb
-        val t0 = getTelemetry(ctx)
-        currentLiveFps = getLiveFps(ctx)
-        tv.text = "ROG LIVE • ${currentLiveFps} FPS • ${t0["temp"]} • RAM ${t0["ram"]?.substringBefore(" ")}"
-        android.view.Choreographer.getInstance().postFrameCallback(cb)
-        return "Live FPS Meter HUD ON (Real-time frame counter)"
-    }
+python3 - << 'EOF'
+p = "app/src/main/java/com/local/profilelens/MainActivity.kt"
+s = open(p, encoding="utf-8").read()
 
-    fun toggleProCrosshair(ctx: Context): String {
-        val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        if (crosshairView != null) {
-            try { wm.removeView(crosshairView) } catch (_: Exception) {}
-            crosshairView = null
-            return "Pro Aim Crosshair OFF"
+# 1. Dashboard REFRESH -> LIVE FPS
+s = s.replace('teleCell("REFRESH", activeTheme.secondary)', 'teleCell("LIVE FPS", activeTheme.secondary)')
+s = s.replace('teleHz.text = t["hz"] ?: "60Hz"', 'teleHz.text = "${GamingEngine.getLiveFps(this)} FPS"')
+
+# 2. Add HUD Size + Crosshair Style + Manual Online Update buttons right below Floating HUD button
+target = '        actionCard.addView(boostButton("FREE: DNS PING & LAG STABILIZER"'
+extra_controls = '''        val hudCtrlRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
         }
-        if (!Settings.canDrawOverlays(ctx)) return "NEED_OVERLAY_PERM"
-        val th = ThemeManager.getActiveTheme(ctx)
-        val cv = TextView(ctx).apply {
-            text = "⊕"
-            textSize = 22f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(th.accent)
-            setShadowLayer(6f, 0f, 0f, th.primary)
-        }
-        val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
-            PixelFormat.TRANSLUCENT
-        ).apply { gravity = Gravity.CENTER }
-        wm.addView(cv, params)
-        crosshairView = cv
-        return "Pro Aim Crosshair ON (Center Screen Locked)"
-    }
-}
+        hudCtrlRow.addView(TextView(this).apply {
+            text = "HUD SIZE (S/M/L)"; textSize = 12f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(colWhite)
+            background = styledCard(Color.argb(180, 22, 20, 42), 100, 12f); setPadding(dp(8), dp(10), dp(8), dp(10))
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+            setOnClickListener { log(GamingEngine.cycleHudSize(this@MainActivity)) }
+        })
+        hudCtrlRow.addView(TextView(this).apply {
+            text = "AIM STYLE (⊕/┼)"; textSize = 12f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(colWhite)
+            background = styledCard(Color.argb(180, 22, 20, 42), 100, 12f); setPadding(dp(8), dp(10), dp(8), dp(10))
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(6) }
+            setOnClickListener {
+                if (!hasProAccess()) { toast("Pro feature! VIP unlock karein"); showTab("pro") }
+                else log(GamingEngine.cycleCrosshairStyle(this@MainActivity))
+            }
+        })
+        hudCtrlRow.addView(TextView(this).apply {
+            text = "OTA UPDATE"; textSize = 12f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(activeTheme.accent)
+            background = styledCard(Color.argb(180, 22, 20, 42), 100, 12f); setPadding(dp(8), dp(10), dp(8), dp(10))
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(6) }
+            setOnClickListener { UpdateManager.checkForUpdates(this@MainActivity, silent = false) }
+        })
+        actionCard.addView(hudCtrlRow)
+
+'''
+assert target in s, "Target anchor not found in MainActivity.kt"
+s = s.replace(target, extra_controls + target, 1)
+open(p, "w", encoding="utf-8").write(s)
+print("MAINACTIVITY UPDATED OK")

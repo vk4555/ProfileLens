@@ -1,6 +1,6 @@
 {
-  "versionCode": 5,
-  "versionName": "4.1-ROG",
+  "versionCode": 6,
+  "versionName": "4.2-ROG",
   "apkUrl": "https://github.com/vk4555/ProfileLens/releases/latest/download/ROG-HUB.apk",
-  "notes": "Added Real-Time Live FPS Meter to Floating Gaming HUD & Dashboard"
+  "notes": "Color-Coded Live FPS Meter (Green/Yellow/Red) + HUD Size S/M/L + 4 Aim Crosshair Styles"
 }

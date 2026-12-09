@@ -15,8 +15,8 @@ import org.json.JSONObject
 import java.net.URL
 
 object UpdateManager {
-    const val CURRENT_VERSION_CODE = 5
-    const val CURRENT_VERSION_NAME = "3.1-ROG"
+    const val CURRENT_VERSION_CODE = 6
+    const val CURRENT_VERSION_NAME = "4.2-ROG"
     private const val VERSION_JSON_URL = "https://raw.githubusercontent.com/vk4555/ProfileLens/main/version.json"
 
     fun checkForUpdates(act: Activity, silent: Boolean = true) {
