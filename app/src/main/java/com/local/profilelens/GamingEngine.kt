@@ -119,7 +119,7 @@ object GamingEngine {
 
     fun stabilizeNetwork(mode: Mode): String {
         val ms = measurePingMs()
-        val priv = runPrivileged("ndc resolver flushdefaultif 2>/dev/null; settings put global private_dns_mode opportunistic", mode)
+        val priv = runPrivileged("ndc resolver flushdefaultif ; settings put global private_dns_mode opportunistic", mode)
         return "Ping ${if (ms > 0) "${ms}ms" else "Checked"} \vert{} $priv"
     }
 
@@ -131,7 +131,7 @@ object GamingEngine {
     fun batteryCooldown(ctx: Context, mode: Mode): String {
         try { ContentResolver.setMasterSyncAutomatically(false) } catch (_: Exception) {}
         val ram = boostRamStandard(ctx)
-        val priv = runPrivileged("cmd deviceidle force-idle 2>/dev/null", mode)
+        val priv = runPrivileged("cmd deviceidle force-idle ", mode)
         return "Auto-Sync Paused • $ram \vert{}$priv"
     }
 
