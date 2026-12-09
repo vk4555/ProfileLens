@@ -5,6 +5,7 @@ import android.app.AlertDialog
 import android.content.*
 import android.graphics.*
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -27,16 +28,15 @@ data class FoundProfile(val platform: String, val handle: String, val url: Strin
 class MainActivity : Activity() {
     private val PICK_IMAGE_CODE = 1001
     private val ADMIN_PASS = "RIYAL"
-    private val colBg = Color.parseColor("#07090E")
-    private val colSurface = Color.parseColor("#0E131F")
-    private val colCard = Color.parseColor("#131A29")
-    private val colBorder = Color.parseColor("#1E293B")
-    private val colCyan = Color.parseColor("#38BDF8")
-    private val colPink = Color.parseColor("#F43F5E")
-    private val colEmerald = Color.parseColor("#10B981")
-    private val colAmber = Color.parseColor("#F59E0B")
-    private val colText = Color.parseColor("#F8FAFC")
-    private val colMuted = Color.parseColor("#94A3B8")
+
+    private val colBlack = Color.parseColor("#040409")
+    private val colPurple = Color.parseColor("#8B5CF6")
+    private val colBlue = Color.parseColor("#2563EB")
+    private val colSkyBlue = Color.parseColor("#38BDF8")
+    private val colRed = Color.parseColor("#EF4444")
+    private val colCrimson = Color.parseColor("#DC2626")
+    private val colWhite = Color.parseColor("#FFFFFF")
+    private val colSilver = Color.parseColor("#CBD5E1")
 
     private lateinit var prefs: SharedPreferences
     private lateinit var adminPanel: LinearLayout
@@ -81,235 +81,263 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = colBg
-        window.navigationBarColor = colBg
+        window.statusBarColor = colBlack
+        window.navigationBarColor = colBlack
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         prefs = getSharedPreferences("comatozz_finder", Context.MODE_PRIVATE)
         val d = resources.displayMetrics.density
         fun dp(v: Int): Int = (v * d).toInt()
 
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setBackgroundColor(colBg)
-            setPadding(dp(12), dp(10), dp(12), dp(8))
+        val root = FrameLayout(this).apply { setBackgroundColor(colBlack) }
+
+        val glowBg = object : View(this) {
+            private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+            override fun onDraw(canvas: Canvas) {
+                super.onDraw(canvas)
+                val w = width.toFloat(); val h = height.toFloat()
+                if (w <= 0f || h <= 0f) return
+                p.shader = RadialGradient(w * 0.15f, h * 0.12f, w * 0.72f, intArrayOf(Color.argb(135, 139, 92, 246), Color.TRANSPARENT), null, Shader.TileMode.CLAMP)
+                canvas.drawCircle(w * 0.15f, h * 0.12f, w * 0.72f, p)
+                p.shader = RadialGradient(w * 0.88f, h * 0.45f, w * 0.68f, intArrayOf(Color.argb(125, 37, 99, 235), Color.TRANSPARENT), null, Shader.TileMode.CLAMP)
+                canvas.drawCircle(w * 0.88f, h * 0.45f, w * 0.68f, p)
+                p.shader = RadialGradient(w * 0.25f, h * 0.86f, w * 0.72f, intArrayOf(Color.argb(120, 239, 68, 68), Color.TRANSPARENT), null, Shader.TileMode.CLAMP)
+                canvas.drawCircle(w * 0.25f, h * 0.86f, w * 0.72f, p)
+            }
+        }.apply {
+            layoutParams = FrameLayout.LayoutParams(-1, -1)
+            if (Build.VERSION.SDK_INT >= 31) {
+                setRenderEffect(RenderEffect.createBlurEffect(55f, 55f, Shader.TileMode.CLAMP))
+            }
         }
+        root.addView(glowBg)
+
+        val mainCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = FrameLayout.LayoutParams(-1, -1)
+            setPadding(dp(14), dp(12), dp(14), dp(10))
+        }
+
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            background = cardBg(colSurface, colBorder, 16f); setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = glassCard(Color.argb(145, 16, 14, 30), 95, 22f)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
         }
         header.addView(TextView(this).apply {
-            text = "CF"; textSize = 14f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
-            setTextColor(Color.BLACK); background = cardBg(colCyan, colCyan, 10f)
-            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
+            text = "CF"; textSize = 16f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
+            setTextColor(colWhite); background = gradPill(colPurple, colBlue, 13f)
+            layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
         })
         val titleCol = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(10) }
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(12) }
         }
         titleCol.addView(TextView(this).apply {
-            text = "COMATOZZ FINDER"; textSize = 16f; typeface = Typeface.DEFAULT_BOLD
-            setTextColor(colText); letterSpacing = 0.06f
+            text = "COMATOZZ FINDER"; textSize = 19f; typeface = Typeface.DEFAULT_BOLD
+            setTextColor(colWhite); letterSpacing = 0.05f
         })
         titleCol.addView(TextView(this).apply {
-            text = "OSINT • Photo & Handle Intelligence"; textSize = 10f; setTextColor(colCyan)
+            text = "iOS Liquid Glass • OSINT Engine"; textSize = 12f; setTextColor(colSkyBlue)
         })
         header.addView(titleCol)
         adminBtn = TextView(this).apply {
-            text = "ADMIN"; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colPink)
-            background = cardBg(colCard, colPink, 10f); setPadding(dp(10), dp(7), dp(10), dp(7))
+            text = "ADMIN"; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colWhite)
+            background = gradPill(colRed, colPurple, 14f); setPadding(dp(14), dp(9), dp(14), dp(9))
             setOnClickListener { if (isAdminUnlocked) toggleAdminPanel() else promptAdminLock() }
         }
         header.addView(adminBtn)
-        root.addView(header)
+        mainCol.addView(header)
 
         adminPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; visibility = View.GONE
-            background = cardBg(colSurface, colPink, 14f); setPadding(dp(12), dp(10), dp(12), dp(10))
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
+            background = glassCard(Color.argb(175, 24, 12, 32), 115, 20f)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
         }
         adminPanel.addView(TextView(this).apply {
-            text = "ADMIN CONTROL PANEL [UNLOCKED]"; textSize = 11f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colPink)
+            text = "ADMIN GLASS PANEL [UNLOCKED]"; textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colRed)
         })
         fun makeSwitch(label: String, key: String, def: Boolean): Switch = Switch(this).apply {
-            text = label; textSize = 12f; setTextColor(colText); isChecked = prefs.getBoolean(key, def)
-            setPadding(0, dp(4), 0, dp(4))
+            text = label; textSize = 14f; setTextColor(colWhite); isChecked = prefs.getBoolean(key, def)
+            setPadding(0, dp(6), 0, dp(6))
             setOnCheckedChangeListener { _, c -> prefs.edit().putBoolean(key, c).apply() }
         }
-        swDeepDom = makeSwitch("Deep DOM & Meta Tag Handle Scraper", "deep_dom", true)
+        swDeepDom = makeSwitch("Deep DOM & Meta Handle Scraper", "deep_dom", true)
         swAutoCycle = makeSwitch("Auto-Cycle Yandex + Google + Bing", "auto_cycle", true)
         swDesktopUa = makeSwitch("Desktop Stealth User-Agent Mode", "desktop_ua", true)
         swStripMeta = makeSwitch("Strip Photo EXIF & Auto-Optimize", "strip_meta", true)
         adminPanel.addView(swDeepDom); adminPanel.addView(swAutoCycle); adminPanel.addView(swDesktopUa); adminPanel.addView(swStripMeta)
 
         apiKeyInput = EditText(this).apply {
-            hint = "Optional SerpApi Key (JSON Google Lens)"; setHintTextColor(colMuted); setTextColor(colText); textSize = 12f
+            hint = "Optional SerpApi Key (JSON Lens)"; setHintTextColor(colSilver); setTextColor(colWhite); textSize = 14f
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            setText(prefs.getString("serpapi_key", "")); background = cardBg(colBg, colBorder, 10f); setPadding(dp(10), dp(7), dp(10), dp(7))
+            setText(prefs.getString("serpapi_key", ""))
+            background = glassCard(Color.argb(150, 8, 10, 20), 75, 13f); setPadding(dp(12), dp(10), dp(12), dp(10))
         }
         adminPanel.addView(apiKeyInput)
 
         val adminBtns = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
+            orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
         }
-        fun adminAction(txt: String, bg: Int, fg: Int, onClick: () -> Unit): TextView = TextView(this).apply {
-            text = txt; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(fg)
-            background = cardBg(bg, bg, 8f); setPadding(0, dp(7), 0, dp(7))
-            layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(4) }
+        fun adminAction(txt: String, c1: Int, c2: Int, onClick: () -> Unit): TextView = TextView(this).apply {
+            text = txt; textSize = 12f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(colWhite)
+            background = gradPill(c1, c2, 12f); setPadding(0, dp(10), 0, dp(10))
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(5) }
             setOnClickListener { onClick() }
         }
-        adminBtns.addView(adminAction("EXPORT IDs", colCyan, Color.BLACK) {
-            val dump = foundMap.values.joinToString("\n") { "${it.platform}: ${it.handle} ->${it.url}" }
+        adminBtns.addView(adminAction("EXPORT IDs", colBlue, colPurple) {
+            val dump = foundMap.values.joinToString("\n") { "${it.platform}: ${it.handle} -> ${it.url}" }
             if (dump.isEmpty()) toast("Abhi koi ID list mein nahi hai")
             else { (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("OSINT", dump)); toast("All IDs copied!") }
         })
-        adminBtns.addView(adminAction("CLEAR DATA", colCard, colAmber) {
+        adminBtns.addView(adminAction("CLEAR", colPurple, colBlue) {
             foundMap.clear(); renderResults(); webView.clearCache(true); CookieManager.getInstance().removeAllCookies(null); toast("Cache & results cleared")
         })
-        adminBtns.addView(adminAction("SAVE & LOCK", colPink, Color.WHITE) {
+        adminBtns.addView(adminAction("LOCK", colRed, colCrimson) {
             prefs.edit().putString("serpapi_key", apiKeyInput.text.toString().trim()).apply()
             isAdminUnlocked = false; adminPanel.visibility = View.GONE; adminBtn.text = "ADMIN"; toast("Admin locked")
         })
         adminPanel.addView(adminBtns)
-        root.addView(adminPanel)
+        mainCol.addView(adminPanel)
 
         val navRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
+            orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
         }
         fun navTab(label: String, key: String): TextView = TextView(this).apply {
-            text = label; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
-            setPadding(0, dp(8), 0, dp(8))
-            layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { if (key != "photo") leftMargin = dp(6) }
+            text = label; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
+            setPadding(0, dp(11), 0, dp(11))
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { if (key != "photo") leftMargin = dp(7) }
             setOnClickListener { switchPage(key) }
         }
-        navPhotoBtn = navTab("1. PHOTO SCAN", "photo")
-        navOsintBtn = navTab("2. NAME / ID OSINT", "osint")
-        navWebBtn = navTab("3. LIVE SCANNER", "web")
+        navPhotoBtn = navTab("1. PHOTO", "photo")
+        navOsintBtn = navTab("2. OSINT ID", "osint")
+        navWebBtn = navTab("3. SCANNER", "web")
         navRow.addView(navPhotoBtn); navRow.addView(navOsintBtn); navRow.addView(navWebBtn)
-        root.addView(navRow)
+        mainCol.addView(navRow)
 
         pagePhoto = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8) }
+            orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(10) }
         }
         val uploadCard = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            background = cardBg(colSurface, colBorder, 16f); setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = glassCard(Color.argb(145, 16, 18, 36), 95, 22f); setPadding(dp(14), dp(12), dp(14), dp(12))
         }
         previewImage = ImageView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(58), dp(58)); scaleType = ImageView.ScaleType.CENTER_CROP
-            background = cardBg(colCard, colCyan, 12f); setImageResource(android.R.drawable.ic_menu_gallery)
+            layoutParams = LinearLayout.LayoutParams(dp(66), dp(66)); scaleType = ImageView.ScaleType.CENTER_CROP
+            background = glassCard(Color.argb(170, 10, 12, 24), 110, 16f); setImageResource(android.R.drawable.ic_menu_gallery)
         }
         uploadCard.addView(previewImage)
         val stCol = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(10); rightMargin = dp(8) }
+            orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(12); rightMargin = dp(10) }
         }
-        statusText = TextView(this).apply { text = "Friend ki photo upload karein"; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colText) }
+        statusText = TextView(this).apply { text = "Friend ki photo select karein"; textSize = 15f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colWhite) }
         stCol.addView(statusText)
         progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            isIndeterminate = true; visibility = View.GONE; layoutParams = LinearLayout.LayoutParams(-1, dp(6)).apply { topMargin = dp(6) }
+            isIndeterminate = true; visibility = View.GONE; layoutParams = LinearLayout.LayoutParams(-1, dp(7)).apply { topMargin = dp(8) }
         }
         stCol.addView(progressBar)
         uploadCard.addView(stCol)
         uploadCard.addView(TextView(this).apply {
-            text = "SELECT PHOTO"; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.BLACK)
-            background = cardBg(colCyan, colCyan, 10f); setPadding(dp(10), dp(10), dp(10), dp(10))
+            text = "UPLOAD"; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colWhite)
+            background = gradPill(colBlue, colPurple, 14f); setPadding(dp(14), dp(12), dp(14), dp(12))
             setOnClickListener { openGallery() }
         })
         pagePhoto.addView(uploadCard)
 
         val resCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; background = cardBg(colSurface, colBorder, 16f)
-            setPadding(dp(12), dp(10), dp(12), dp(10)); layoutParams = LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8) }
+            orientation = LinearLayout.VERTICAL; background = glassCard(Color.argb(138, 12, 14, 28), 90, 22f)
+            setPadding(dp(14), dp(12), dp(14), dp(12)); layoutParams = LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(10) }
         }
         val resHead = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        resHead.addView(TextView(this).apply { text = "FOUND PROFILES"; textSize = 11f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colEmerald) })
+        resHead.addView(TextView(this).apply { text = "FOUND PROFILES"; textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colWhite) })
         countBadge = TextView(this).apply {
-            text = "0"; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.BLACK)
-            background = cardBg(colEmerald, colEmerald, 8f); setPadding(dp(7), dp(2), dp(7), dp(2))
-            layoutParams = LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(6) }
+            text = "0"; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colWhite)
+            background = gradPill(colPurple, colBlue, 10f); setPadding(dp(9), dp(3), dp(9), dp(3))
+            layoutParams = LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8) }
         }
         resHead.addView(countBadge)
         resHead.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
         filterAllBtn = TextView(this).apply {
-            text = "ALL APPS"; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; setPadding(dp(8), dp(4), dp(8), dp(4))
+            text = "ALL"; textSize = 12f; typeface = Typeface.DEFAULT_BOLD; setPadding(dp(11), dp(6), dp(11), dp(6))
             setOnClickListener { onlyInstagram = false; updateFilterUI(); renderResults() }
         }
         filterInstaBtn = TextView(this).apply {
-            text = "ONLY INSTA"; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; setPadding(dp(8), dp(4), dp(8), dp(4))
-            layoutParams = LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(5) }
+            text = "INSTA"; textSize = 12f; typeface = Typeface.DEFAULT_BOLD; setPadding(dp(11), dp(6), dp(11), dp(6))
+            layoutParams = LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(6) }
             setOnClickListener { onlyInstagram = true; updateFilterUI(); renderResults() }
         }
         resHead.addView(filterAllBtn); resHead.addView(filterInstaBtn)
         resCard.addView(resHead)
         emptyResultsText = TextView(this).apply {
-            text = "Photo upload hone ke baad mile hue IDs yahan dikhenge, ya Tab 3 (LIVE SCANNER) par visual matches dekhein."
-            textSize = 11f; setTextColor(colMuted); setPadding(0, dp(10), 0, dp(4))
+            text = "Photo upload karein ya Tab 2 (OSINT ID) mein friend ka naam/handle daal kar search karein."
+            textSize = 14f; setTextColor(colSilver); setPadding(0, dp(14), 0, dp(6))
         }
         resCard.addView(emptyResultsText)
-        val sc = ScrollView(this).apply { layoutParams = LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(4) } }
+        val sc = ScrollView(this).apply { layoutParams = LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(6) } }
         resultsContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         sc.addView(resultsContainer); resCard.addView(sc)
         pagePhoto.addView(resCard)
-        root.addView(pagePhoto)
+        mainCol.addView(pagePhoto)
 
         pageOsint = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; visibility = View.GONE
-            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8) }
+            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(10) }
         }
         val osintCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; background = cardBg(colSurface, colBorder, 16f); setPadding(dp(12), dp(12), dp(12), dp(12))
+            orientation = LinearLayout.VERTICAL; background = glassCard(Color.argb(145, 16, 16, 34), 95, 22f); setPadding(dp(14), dp(14), dp(14), dp(14))
         }
         osintCard.addView(TextView(this).apply {
-            text = "SMART INSTAGRAM & MULTI-APP OSINT"; textSize = 12f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colCyan)
+            text = "INSTAGRAM & SOCIAL OSINT"; textSize = 15f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colWhite)
         })
         nameQueryInput = EditText(this).apply {
-            hint = "Friend Name / Nickname (e.g. Rohan Verma)"; setHintTextColor(colMuted); setTextColor(colText); textSize = 13f
-            background = cardBg(colBg, colBorder, 10f); setPadding(dp(10), dp(9), dp(10), dp(9))
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
+            hint = "Friend Name / Nickname"; setHintTextColor(colSilver); setTextColor(colWhite); textSize = 15f
+            background = glassCard(Color.argb(155, 8, 10, 20), 80, 14f); setPadding(dp(12), dp(11), dp(12), dp(11))
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
         }
         osintCard.addView(nameQueryInput)
         cityQueryInput = EditText(this).apply {
-            hint = "City / School / Keyword (optional)"; setHintTextColor(colMuted); setTextColor(colText); textSize = 13f
-            background = cardBg(colBg, colBorder, 10f); setPadding(dp(10), dp(9), dp(10), dp(9))
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
+            hint = "City / School (optional)"; setHintTextColor(colSilver); setTextColor(colWhite); textSize = 15f
+            background = glassCard(Color.argb(155, 8, 10, 20), 80, 14f); setPadding(dp(12), dp(11), dp(12), dp(11))
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
         }
         osintCard.addView(cityQueryInput)
         osintCard.addView(Button(this).apply {
-            text = "FIND BY NAME ON INSTA & ALL APPS"; textSize = 11f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.BLACK)
-            background = cardBg(colCyan, colCyan, 10f); layoutParams = LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(8) }
+            text = "SEARCH BY NAME"; textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colWhite)
+            background = gradPill(colBlue, colPurple, 14f); layoutParams = LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(10) }
             setOnClickListener { runNameOsint() }
         })
         handleGuessInput = EditText(this).apply {
-            hint = "Guess Username (e.g. rohan_verma)"; setHintTextColor(colMuted); setTextColor(colText); textSize = 13f
-            background = cardBg(colBg, colBorder, 10f); setPadding(dp(10), dp(9), dp(10), dp(9))
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) }
+            hint = "Guess Username (e.g. rohan_verma)"; setHintTextColor(colSilver); setTextColor(colWhite); textSize = 15f
+            background = glassCard(Color.argb(155, 8, 10, 20), 80, 14f); setPadding(dp(12), dp(11), dp(12), dp(11))
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) }
         }
         osintCard.addView(handleGuessInput)
         osintCard.addView(Button(this).apply {
-            text = "GENERATE & SCAN HANDLE VARIATIONS"; textSize = 11f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
-            background = cardBg(colPink, colPink, 10f); layoutParams = LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(8) }
+            text = "GENERATE INSTA HANDLES"; textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colWhite)
+            background = gradPill(colRed, colPurple, 14f); layoutParams = LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(10) }
             setOnClickListener { runHandleVariations() }
         })
-        pageOsint.addView(osintCard); root.addView(pageOsint)
+        pageOsint.addView(osintCard); mainCol.addView(pageOsint)
 
         pageWeb = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; visibility = View.GONE
-            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8) }
+            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(10) }
         }
         val engRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         fun engTab(lbl: String, key: String): TextView = TextView(this).apply {
-            text = lbl; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(8))
+            text = lbl; textSize = 12f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setPadding(0, dp(10), 0, dp(10))
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { if (key != "yandex") leftMargin = dp(6) }
             setOnClickListener { activeEngine = key; updateTabUI(); currentUploadedUrl?.let { loadEngine(key, it) } }
         }
-        tabYandex = engTab("YANDEX FACE", "yandex"); tabGoogle = engTab("GOOGLE LENS", "google"); tabBing = engTab("BING VISUAL", "bing")
+        tabYandex = engTab("YANDEX", "yandex"); tabGoogle = engTab("GOOGLE", "google"); tabBing = engTab("BING", "bing")
         engRow.addView(tabYandex); engRow.addView(tabGoogle); engRow.addView(tabBing)
         pageWeb.addView(engRow)
 
         val webWrap = FrameLayout(this).apply {
-            background = cardBg(colSurface, colBorder, 14f); setPadding(dp(2), dp(2), dp(2), dp(2))
-            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(6) }
+            background = glassCard(Color.argb(150, 12, 14, 28), 95, 18f); setPadding(dp(3), dp(3), dp(3), dp(3))
+            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8) }
         }
         webView = WebView(this).apply {
-            layoutParams = FrameLayout.LayoutParams(-1, -1); setBackgroundColor(colBg)
+            layoutParams = FrameLayout.LayoutParams(-1, -1); setBackgroundColor(colBlack)
             settings.apply {
                 javaScriptEnabled = true; domStorageEnabled = true; loadWithOverviewMode = true; useWideViewPort = true
                 builtInZoomControls = true; displayZoomControls = false; mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
@@ -323,7 +351,8 @@ class MainActivity : Activity() {
                 }
             }
         }
-        webWrap.addView(webView); pageWeb.addView(webWrap); root.addView(pageWeb)
+        webWrap.addView(webView); pageWeb.addView(webWrap); mainCol.addView(pageWeb)
+        root.addView(mainCol)
         setContentView(root); switchPage("photo"); updateFilterUI(); updateTabUI()
 
         if (intent?.action == Intent.ACTION_SEND && intent.type?.startsWith("image/") == true) {
@@ -335,12 +364,12 @@ class MainActivity : Activity() {
 
     private fun promptAdminLock() {
         val input = EditText(this).apply {
-            hint = "Enter Admin Password"; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            hint = "Enter Admin Password"; textSize = 16f; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
-        AlertDialog.Builder(this).setTitle("ADMIN LOCK").setMessage("Enter password to unlock Admin Panel:")
+        AlertDialog.Builder(this).setTitle("ADMIN GLASS LOCK").setMessage("Enter password to unlock Admin Panel:")
             .setView(input).setPositiveButton("UNLOCK") { _, _ ->
                 if (input.text.toString().trim() == ADMIN_PASS) {
-                    isAdminUnlocked = true; adminPanel.visibility = View.VISIBLE; adminBtn.text = "ADMIN [OPEN]"
+                    isAdminUnlocked = true; adminPanel.visibility = View.VISIBLE; adminBtn.text = "OPEN"
                     toast("Admin Unlocked")
                 } else toast("Wrong Password!")
             }.setNegativeButton("CANCEL", null).show()
@@ -356,23 +385,23 @@ class MainActivity : Activity() {
         pageWeb.visibility = if (page == "web") View.VISIBLE else View.GONE
         listOf(navPhotoBtn to "photo", navOsintBtn to "osint", navWebBtn to "web").forEach { (tv, k) ->
             val act = page == k
-            tv.background = cardBg(if (act) colCyan else colSurface, if (act) colCyan else colBorder, 10f)
-            tv.setTextColor(if (act) Color.BLACK else colMuted)
+            tv.background = if (act) gradPill(colPurple, colBlue, 14f) else glassCard(Color.argb(135, 16, 18, 34), 75, 14f)
+            tv.setTextColor(if (act) colWhite else colSilver)
         }
     }
 
     private fun updateFilterUI() {
-        filterAllBtn.background = cardBg(if (!onlyInstagram) colCyan else colCard, colBorder, 8f)
-        filterAllBtn.setTextColor(if (!onlyInstagram) Color.BLACK else colMuted)
-        filterInstaBtn.background = cardBg(if (onlyInstagram) colPink else colCard, colBorder, 8f)
-        filterInstaBtn.setTextColor(if (onlyInstagram) Color.WHITE else colMuted)
+        filterAllBtn.background = if (!onlyInstagram) gradPill(colBlue, colPurple, 10f) else glassCard(Color.argb(140, 16, 18, 34), 70, 10f)
+        filterAllBtn.setTextColor(if (!onlyInstagram) colWhite else colSilver)
+        filterInstaBtn.background = if (onlyInstagram) gradPill(colRed, colPurple, 10f) else glassCard(Color.argb(140, 16, 18, 34), 70, 10f)
+        filterInstaBtn.setTextColor(if (onlyInstagram) colWhite else colSilver)
     }
 
     private fun updateTabUI() {
         listOf(tabYandex to "yandex", tabGoogle to "google", tabBing to "bing").forEach { (tv, k) ->
             val act = activeEngine == k
-            tv.background = cardBg(if (act) colCard else colSurface, if (act) colCyan else colBorder, 10f)
-            tv.setTextColor(if (act) colCyan else colMuted)
+            tv.background = if (act) gradPill(colBlue, colPurple, 12f) else glassCard(Color.argb(135, 16, 18, 34), 75, 12f)
+            tv.setTextColor(if (act) colWhite else colSilver)
         }
     }
 
@@ -387,7 +416,7 @@ class MainActivity : Activity() {
     }
 
     private fun processPhotoUri(uri: Uri) {
-        switchPage("photo"); statusText.text = "Photo optimize aur upload ho rahi hai..."; progressBar.visibility = View.VISIBLE
+        switchPage("photo"); statusText.text = "Photo upload ho rahi hai..."; progressBar.visibility = View.VISIBLE
         Thread {
             try {
                 val raw = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } ?: throw Exception("Photo read failed")
@@ -398,16 +427,16 @@ class MainActivity : Activity() {
                 }
                 runOnUiThread { previewImage.setImageBitmap(bmp) }
                 val baos = ByteArrayOutputStream(); bmp.compress(Bitmap.CompressFormat.JPEG, 82, baos)
-                val imgUrl = uploadTempImage(baos.toByteArray()) ?: throw Exception("Upload failed - Network/VPN check karein")
+                val imgUrl = uploadTempImage(baos.toByteArray()) ?: throw Exception("Upload failed - Net check karein")
                 currentUploadedUrl = imgUrl
                 val key = apiKeyInput.text.toString().trim()
                 if (key.isNotEmpty()) querySerpApi(imgUrl, key)
                 runOnUiThread {
-                    progressBar.visibility = View.GONE; statusText.text = "Scanning Yandex, Google Lens & Bing..."
+                    progressBar.visibility = View.GONE; statusText.text = "Scanning Yandex, Google & Bing..."
                     applyUserAgent(); activeEngine = "yandex"; updateTabUI(); loadEngine("yandex", imgUrl)
                     if (swAutoCycle.isChecked) {
                         webView.postDelayed({ if (currentUploadedUrl == imgUrl) { activeEngine = "google"; updateTabUI(); loadEngine("google", imgUrl) } }, 7500L)
-                        webView.postDelayed({ if (currentUploadedUrl == imgUrl) { activeEngine = "bing"; updateTabUI(); loadEngine("bing", imgUrl); statusText.text = "Scan complete! Results ya Tab 3 dekhein" } }, 15000L)
+                        webView.postDelayed({ if (currentUploadedUrl == imgUrl) { activeEngine = "bing"; updateTabUI(); loadEngine("bing", imgUrl); statusText.text = "Scan complete! Results dekhein" } }, 15000L)
                     }
                 }
             } catch (e: Exception) {
@@ -435,7 +464,7 @@ class MainActivity : Activity() {
             if (!foundMap.containsKey(u)) foundMap[u] = FoundProfile("IG", "@$v", u, "HandleGen")
         }
         renderResults(); switchPage("photo")
-        toast("7 Instagram handle variations ready!")
+        toast("7 Instagram handles generated!")
     }
 
     private fun applyUserAgent() {
@@ -539,27 +568,26 @@ class MainActivity : Activity() {
         for (item in list) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                background = cardBg(colCard, colBorder, 12f); setPadding(dp(10), dp(8), dp(10), dp(8))
-                layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) }
+                background = glassCard(Color.argb(155, 18, 20, 40), 95, 16f); setPadding(dp(12), dp(10), dp(12), dp(10))
+                layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
             }
-            val bc = if (item.platform == "IG") colPink else colCyan
+            val badgeBg = if (item.platform == "IG") gradPill(colRed, colPurple, 10f) else gradPill(colBlue, colPurple, 10f)
             row.addView(TextView(this).apply {
-                text = item.platform; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
-                setTextColor(if (item.platform == "IG") Color.WHITE else Color.BLACK)
-                background = cardBg(bc, bc, 8f); layoutParams = LinearLayout.LayoutParams(dp(30), dp(26))
+                text = item.platform; textSize = 12f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
+                setTextColor(colWhite); background = badgeBg; layoutParams = LinearLayout.LayoutParams(dp(36), dp(32))
             })
-            val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(8); rightMargin = dp(6) } }
-            col.addView(TextView(this).apply { text = item.handle; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colText); maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
-            col.addView(TextView(this).apply { text = "${item.source} • ${item.url}"; textSize = 9f; setTextColor(colMuted); maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+            val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(10); rightMargin = dp(8) } }
+            col.addView(TextView(this).apply { text = item.handle; textSize = 15f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colWhite); maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+            col.addView(TextView(this).apply { text = "${item.source} • ${item.url}"; textSize = 11f; setTextColor(colSilver); maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
             row.addView(col)
             row.addView(TextView(this).apply {
-                text = "COPY"; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colText)
-                background = cardBg(colBg, colBorder, 8f); setPadding(dp(8), dp(6), dp(8), dp(6))
+                text = "COPY"; textSize = 12f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colWhite)
+                background = glassCard(Color.argb(165, 28, 30, 56), 100, 10f); setPadding(dp(10), dp(8), dp(10), dp(8))
                 setOnClickListener { (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("ID", item.handle)); toast("Copied ${item.handle}") }
             })
             row.addView(TextView(this).apply {
-                text = "OPEN"; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.BLACK)
-                background = cardBg(colEmerald, colEmerald, 8f); setPadding(dp(9), dp(6), dp(9), dp(6))
+                text = "OPEN"; textSize = 12f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colWhite)
+                background = gradPill(colBlue, colPurple, 10f); setPadding(dp(11), dp(8), dp(11), dp(8))
                 layoutParams = LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(6) }
                 setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.url))) }
             })
@@ -567,9 +595,26 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun cardBg(fill: Int, stroke: Int, radiusDp: Float): GradientDrawable {
+    private fun glassCard(tint: Int, borderAlpha: Int, radiusDp: Float): LayerDrawable {
         val d = resources.displayMetrics.density
-        return GradientDrawable().apply { setColor(fill); cornerRadius = radiusDp * d; setStroke((1f * d).toInt(), stroke) }
+        val r = radiusDp * d
+        val base = GradientDrawable().apply { setColor(tint); cornerRadius = r }
+        val sheen = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(Color.argb(46, 255, 255, 255), Color.argb(6, 255, 255, 255), Color.argb(26, 139, 92, 246))
+        ).apply {
+            cornerRadius = r
+            setStroke((1.2f * d).toInt(), Color.argb(borderAlpha, 255, 255, 255))
+        }
+        return LayerDrawable(arrayOf(base, sheen))
+    }
+
+    private fun gradPill(c1: Int, c2: Int, radiusDp: Float): GradientDrawable {
+        val d = resources.displayMetrics.density
+        return GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(c1, c2)).apply {
+            cornerRadius = radiusDp * d
+            setStroke((1f * d).toInt(), Color.argb(105, 255, 255, 255))
+        }
     }
 
     private fun toast(msg: String) { Toast.makeText(this, msg, Toast.LENGTH_SHORT).show() }
