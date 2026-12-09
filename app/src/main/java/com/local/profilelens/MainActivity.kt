@@ -466,10 +466,19 @@ class MainActivity : Activity() {
 
     private fun openAddGameDialog() {
         val pm = packageManager
-        val installed = pm.getInstalledApplications(0)
-            .filter { pm.getLaunchIntentForPackage(it.packageName) != null && it.packageName != packageName }
-            .filter { (it.flags and ApplicationInfo.FLAG_SYSTEM) == 0 || it.packageName.contains("game") }
-            .sortedBy { pm.getApplicationLabel(it).toString().lowercase() }
+        val mainIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val pkgSet = linkedSetOf<String>()
+        pm.queryIntentActivities(mainIntent, 0).forEach { ri ->
+            val p = ri.activityInfo?.packageName
+            if (!p.isNullOrEmpty() && p != packageName) pkgSet.add(p)
+        }
+        pm.getInstalledApplications(0).forEach { ai ->
+            if (ai.packageName != packageName && pm.getLaunchIntentForPackage(ai.packageName) != null) pkgSet.add(ai.packageName)
+        }
+        val gameHints = listOf("freefire", "garena", "pubg", "imobile", "krafton", "cod", "roblox", "minecraft", "clash", "game")
+        val installed = pkgSet.mapNotNull { try { pm.getApplicationInfo(it, 0) } catch (_: Exception) { null } }
+            .filter { (it.flags and ApplicationInfo.FLAG_SYSTEM) == 0 || gameHints.any { h -> it.packageName.lowercase().contains(h) } }
+            .sortedWith(compareBy({ ai -> !gameHints.any { h -> ai.packageName.lowercase().contains(h) } }, { ai -> pm.getApplicationLabel(ai).toString().lowercase() }))
 
         if (installed.isEmpty()) { toast("Koi launchable app nahi mila"); return }
         val names = installed.map { pm.getApplicationLabel(it).toString() }.toTypedArray()
