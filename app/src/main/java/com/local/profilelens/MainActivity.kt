@@ -1,6 +1,7 @@
 package com.local.profilelens
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.*
 import android.graphics.*
 import android.graphics.drawable.GradientDrawable
@@ -25,251 +26,367 @@ data class FoundProfile(val platform: String, val handle: String, val url: Strin
 
 class MainActivity : Activity() {
     private val PICK_IMAGE_CODE = 1001
-    private val colBg = Color.parseColor("#080A0F")
-    private val colCard = Color.parseColor("#111622")
-    private val colCardAlt = Color.parseColor("#161D2C")
-    private val colBorder = Color.parseColor("#232E42")
-    private val colAccent = Color.parseColor("#38BDF8")
-    private val colInsta = Color.parseColor("#E1306C")
-    private val colGreen = Color.parseColor("#10B981")
-    private val colText = Color.parseColor("#F1F5F9")
+    private val ADMIN_PASS = "RIYAL"
+    private val colBg = Color.parseColor("#07090E")
+    private val colSurface = Color.parseColor("#0E131F")
+    private val colCard = Color.parseColor("#131A29")
+    private val colBorder = Color.parseColor("#1E293B")
+    private val colCyan = Color.parseColor("#38BDF8")
+    private val colPink = Color.parseColor("#F43F5E")
+    private val colEmerald = Color.parseColor("#10B981")
+    private val colAmber = Color.parseColor("#F59E0B")
+    private val colText = Color.parseColor("#F8FAFC")
     private val colMuted = Color.parseColor("#94A3B8")
+
+    private lateinit var prefs: SharedPreferences
+    private lateinit var adminPanel: LinearLayout
+    private lateinit var adminBtn: TextView
+    private var isAdminUnlocked = false
+
+    private lateinit var navPhotoBtn: TextView
+    private lateinit var navOsintBtn: TextView
+    private lateinit var navWebBtn: TextView
+    private lateinit var pagePhoto: LinearLayout
+    private lateinit var pageOsint: LinearLayout
+    private lateinit var pageWeb: LinearLayout
 
     private lateinit var previewImage: ImageView
     private lateinit var statusText: TextView
     private lateinit var progressBar: ProgressBar
     private lateinit var resultsContainer: LinearLayout
+    private lateinit var countBadge: TextView
     private lateinit var emptyResultsText: TextView
-    private lateinit var apiPanel: LinearLayout
-    private lateinit var apiKeyInput: EditText
+    private lateinit var filterAllBtn: TextView
+    private lateinit var filterInstaBtn: TextView
+
+    private lateinit var nameQueryInput: EditText
+    private lateinit var cityQueryInput: EditText
+    private lateinit var handleGuessInput: EditText
+
     private lateinit var webView: WebView
     private lateinit var tabYandex: TextView
     private lateinit var tabGoogle: TextView
     private lateinit var tabBing: TextView
-    private lateinit var filterAllBtn: TextView
-    private lateinit var filterInstaBtn: TextView
+
+    private lateinit var swDeepDom: Switch
+    private lateinit var swAutoCycle: Switch
+    private lateinit var swDesktopUa: Switch
+    private lateinit var swStripMeta: Switch
+    private lateinit var apiKeyInput: EditText
 
     private val foundMap = LinkedHashMap<String, FoundProfile>()
     private var onlyInstagram = false
     private var currentUploadedUrl: String? = null
     private var activeEngine = "yandex"
+    private var activePage = "photo"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = colBg
         window.navigationBarColor = colBg
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        prefs = getSharedPreferences("comatozz_finder", Context.MODE_PRIVATE)
         val d = resources.displayMetrics.density
         fun dp(v: Int): Int = (v * d).toInt()
 
         val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(colBg)
-            setPadding(dp(14), dp(12), dp(14), dp(10))
+            orientation = LinearLayout.VERTICAL; setBackgroundColor(colBg)
+            setPadding(dp(12), dp(10), dp(12), dp(8))
         }
         val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            background = cardBg(colCard, colBorder, 16f)
-            setPadding(dp(14), dp(12), dp(14), dp(12))
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            background = cardBg(colSurface, colBorder, 16f); setPadding(dp(12), dp(10), dp(12), dp(10))
         }
+        header.addView(TextView(this).apply {
+            text = "CF"; textSize = 14f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
+            setTextColor(Color.BLACK); background = cardBg(colCyan, colCyan, 10f)
+            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
+        })
         val titleCol = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(10) }
         }
         titleCol.addView(TextView(this).apply {
-            text = "COMATOZZ FINDER"
-            textSize = 17f
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-            setTextColor(colText)
-            letterSpacing = 0.08f
+            text = "COMATOZZ FINDER"; textSize = 16f; typeface = Typeface.DEFAULT_BOLD
+            setTextColor(colText); letterSpacing = 0.06f
         })
         titleCol.addView(TextView(this).apply {
-            text = "Multi-App & Instagram Reverse Finder"
-            textSize = 11f
-            setTextColor(colAccent)
+            text = "OSINT • Photo & Handle Intelligence"; textSize = 10f; setTextColor(colCyan)
         })
         header.addView(titleCol)
-        header.addView(TextView(this).apply {
-            text = "API / SETTINGS"
-            textSize = 11f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(colText)
-            background = cardBg(colCardAlt, colBorder, 10f)
-            setPadding(dp(10), dp(7), dp(10), dp(7))
-            setOnClickListener { apiPanel.visibility = if (apiPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE }
-        })
+        adminBtn = TextView(this).apply {
+            text = "ADMIN"; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colPink)
+            background = cardBg(colCard, colPink, 10f); setPadding(dp(10), dp(7), dp(10), dp(7))
+            setOnClickListener { if (isAdminUnlocked) toggleAdminPanel() else promptAdminLock() }
+        }
+        header.addView(adminBtn)
         root.addView(header)
 
-        val prefs = getSharedPreferences("profile_lens", Context.MODE_PRIVATE)
-        apiPanel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            visibility = View.GONE
-            background = cardBg(colCard, colAccent, 14f)
-            setPadding(dp(12), dp(10), dp(12), dp(10))
+        adminPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; visibility = View.GONE
+            background = cardBg(colSurface, colPink, 14f); setPadding(dp(12), dp(10), dp(12), dp(10))
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
         }
-        apiPanel.addView(TextView(this).apply {
-            text = "OPTIONAL PRO ENGINE (SERPAPI KEY)"
-            textSize = 11f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colAccent)
+        adminPanel.addView(TextView(this).apply {
+            text = "ADMIN CONTROL PANEL [UNLOCKED]"; textSize = 11f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colPink)
         })
-        apiKeyInput = EditText(this).apply {
-            hint = "Paste SerpApi key (optional)"
-            setHintTextColor(colMuted); setTextColor(colText); textSize = 13f
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            setText(prefs.getString("serpapi_key", ""))
-            background = cardBg(colBg, colBorder, 10f)
-            setPadding(dp(10), dp(8), dp(10), dp(8))
+        fun makeSwitch(label: String, key: String, def: Boolean): Switch = Switch(this).apply {
+            text = label; textSize = 12f; setTextColor(colText); isChecked = prefs.getBoolean(key, def)
+            setPadding(0, dp(4), 0, dp(4))
+            setOnCheckedChangeListener { _, c -> prefs.edit().putBoolean(key, c).apply() }
         }
-        apiPanel.addView(apiKeyInput)
-        apiPanel.addView(Button(this).apply {
-            text = "SAVE API CONFIG"; textSize = 12f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.BLACK)
-            background = cardBg(colAccent, colAccent, 10f)
-            layoutParams = LinearLayout.LayoutParams(-1, dp(38)).apply { topMargin = dp(8) }
-            setOnClickListener {
-                prefs.edit().putString("serpapi_key", apiKeyInput.text.toString().trim()).apply()
-                apiPanel.visibility = View.GONE; toast("API config saved")
-            }
-        })
-        root.addView(apiPanel)
+        swDeepDom = makeSwitch("Deep DOM & Meta Tag Handle Scraper", "deep_dom", true)
+        swAutoCycle = makeSwitch("Auto-Cycle Yandex + Google + Bing", "auto_cycle", true)
+        swDesktopUa = makeSwitch("Desktop Stealth User-Agent Mode", "desktop_ua", true)
+        swStripMeta = makeSwitch("Strip Photo EXIF & Auto-Optimize", "strip_meta", true)
+        adminPanel.addView(swDeepDom); adminPanel.addView(swAutoCycle); adminPanel.addView(swDesktopUa); adminPanel.addView(swStripMeta)
 
-        val actionCard = LinearLayout(this).apply {
+        apiKeyInput = EditText(this).apply {
+            hint = "Optional SerpApi Key (JSON Google Lens)"; setHintTextColor(colMuted); setTextColor(colText); textSize = 12f
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setText(prefs.getString("serpapi_key", "")); background = cardBg(colBg, colBorder, 10f); setPadding(dp(10), dp(7), dp(10), dp(7))
+        }
+        adminPanel.addView(apiKeyInput)
+
+        val adminBtns = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
+        }
+        fun adminAction(txt: String, bg: Int, fg: Int, onClick: () -> Unit): TextView = TextView(this).apply {
+            text = txt; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(fg)
+            background = cardBg(bg, bg, 8f); setPadding(0, dp(7), 0, dp(7))
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(4) }
+            setOnClickListener { onClick() }
+        }
+        adminBtns.addView(adminAction("EXPORT IDs", colCyan, Color.BLACK) {
+            val dump = foundMap.values.joinToString("\n") { "${it.platform}: ${it.handle} -> ${it.url}" }
+            if (dump.isEmpty()) toast("Abhi koi ID list mein nahi hai")
+            else { (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("OSINT", dump)); toast("All IDs copied!") }
+        })
+        adminBtns.addView(adminAction("CLEAR DATA", colCard, colAmber) {
+            foundMap.clear(); renderResults(); webView.clearCache(true); CookieManager.getInstance().removeAllCookies(null); toast("Cache & results cleared")
+        })
+        adminBtns.addView(adminAction("SAVE & LOCK", colPink, Color.WHITE) {
+            prefs.edit().putString("serpapi_key", apiKeyInput.text.toString().trim()).apply()
+            isAdminUnlocked = false; adminPanel.visibility = View.GONE; adminBtn.text = "ADMIN"; toast("Admin locked")
+        })
+        adminPanel.addView(adminBtns)
+        root.addView(adminPanel)
+
+        val navRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
+        }
+        fun navTab(label: String, key: String): TextView = TextView(this).apply {
+            text = label; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
+            setPadding(0, dp(8), 0, dp(8))
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { if (key != "photo") leftMargin = dp(6) }
+            setOnClickListener { switchPage(key) }
+        }
+        navPhotoBtn = navTab("1. PHOTO SCAN", "photo")
+        navOsintBtn = navTab("2. NAME / ID OSINT", "osint")
+        navWebBtn = navTab("3. LIVE SCANNER", "web")
+        navRow.addView(navPhotoBtn); navRow.addView(navOsintBtn); navRow.addView(navWebBtn)
+        root.addView(navRow)
+
+        // PAGE 1: PHOTO SCAN + RESULTS
+        pagePhoto = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8) }
+        }
+        val uploadCard = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            background = cardBg(colCard, colBorder, 16f); setPadding(dp(12), dp(10), dp(12), dp(10))
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
+            background = cardBg(colSurface, colBorder, 16f); setPadding(dp(12), dp(10), dp(12), dp(10))
         }
         previewImage = ImageView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(54), dp(54))
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            background = cardBg(colCardAlt, colBorder, 12f)
-            setImageResource(android.R.drawable.ic_menu_gallery)
+            layoutParams = LinearLayout.LayoutParams(dp(58), dp(58)); scaleType = ImageView.ScaleType.CENTER_CROP
+            background = cardBg(colCard, colCyan, 12f); setImageResource(android.R.drawable.ic_menu_gallery)
         }
-        actionCard.addView(previewImage)
-        val statusCol = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(10); rightMargin = dp(8) }
+        uploadCard.addView(previewImage)
+        val stCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(10); rightMargin = dp(8) }
         }
-        statusText = TextView(this).apply {
-            text = "Friend ki photo select karein"; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colText)
-        }
-        statusCol.addView(statusText)
+        statusText = TextView(this).apply { text = "Friend ki photo upload karein"; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colText) }
+        stCol.addView(statusText)
         progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            isIndeterminate = true; visibility = View.GONE
-            layoutParams = LinearLayout.LayoutParams(-1, dp(6)).apply { topMargin = dp(6) }
+            isIndeterminate = true; visibility = View.GONE; layoutParams = LinearLayout.LayoutParams(-1, dp(6)).apply { topMargin = dp(6) }
         }
-        statusCol.addView(progressBar)
-        actionCard.addView(statusCol)
-        actionCard.addView(TextView(this).apply {
-            text = "SELECT PHOTO"; textSize = 11f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.BLACK)
-            background = cardBg(colAccent, colAccent, 12f); setPadding(dp(12), dp(10), dp(12), dp(10))
+        stCol.addView(progressBar)
+        uploadCard.addView(stCol)
+        uploadCard.addView(TextView(this).apply {
+            text = "SELECT PHOTO"; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.BLACK)
+            background = cardBg(colCyan, colCyan, 10f); setPadding(dp(10), dp(10), dp(10), dp(10))
             setOnClickListener { openGallery() }
         })
-        root.addView(actionCard)
+        pagePhoto.addView(uploadCard)
 
-        val profileBox = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; background = cardBg(colCard, colBorder, 16f)
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
+        val resCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; background = cardBg(colSurface, colBorder, 16f)
+            setPadding(dp(12), dp(10), dp(12), dp(10)); layoutParams = LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8) }
         }
-        val filterBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        filterBar.addView(TextView(this).apply {
-            text = "DETECTED PROFILES"; textSize = 11f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colGreen)
-            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-        })
+        val resHead = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        resHead.addView(TextView(this).apply { text = "FOUND PROFILES"; textSize = 11f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colEmerald) })
+        countBadge = TextView(this).apply {
+            text = "0"; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.BLACK)
+            background = cardBg(colEmerald, colEmerald, 8f); setPadding(dp(7), dp(2), dp(7), dp(2))
+            layoutParams = LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(6) }
+        }
+        resHead.addView(countBadge)
+        resHead.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
         filterAllBtn = TextView(this).apply {
-            text = "ALL APPS"; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; setPadding(dp(9), dp(5), dp(9), dp(5))
+            text = "ALL APPS"; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; setPadding(dp(8), dp(4), dp(8), dp(4))
             setOnClickListener { onlyInstagram = false; updateFilterUI(); renderResults() }
         }
         filterInstaBtn = TextView(this).apply {
-            text = "ONLY INSTA"; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; setPadding(dp(9), dp(5), dp(9), dp(5))
-            layoutParams = LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(6) }
+            text = "ONLY INSTA"; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; setPadding(dp(8), dp(4), dp(8), dp(4))
+            layoutParams = LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(5) }
             setOnClickListener { onlyInstagram = true; updateFilterUI(); renderResults() }
         }
-        filterBar.addView(filterAllBtn); filterBar.addView(filterInstaBtn)
-        profileBox.addView(filterBar)
-
+        resHead.addView(filterAllBtn); resHead.addView(filterInstaBtn)
+        resCard.addView(resHead)
         emptyResultsText = TextView(this).apply {
-            text = "Photo upload hone ke baad mile hue Instagram aur baaki social profiles yahan dikhenge."
-            textSize = 11f; setTextColor(colMuted); setPadding(0, dp(6), 0, dp(2))
+            text = "Abhi koi ID detect nahi hui. Photo upload karein ya Tab 2 (NAME / ID OSINT) se friend ka naam/handle search karein."
+            textSize = 11f; setTextColor(colMuted); setPadding(0, dp(10), 0, dp(4))
         }
-        profileBox.addView(emptyResultsText)
-        val scroll = ScrollView(this).apply { layoutParams = LinearLayout.LayoutParams(-1, -2) }
+        resCard.addView(emptyResultsText)
+        val sc = ScrollView(this).apply { layoutParams = LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(4) } }
         resultsContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        scroll.addView(resultsContainer); profileBox.addView(scroll)
-        root.addView(profileBox)
+        sc.addView(resultsContainer); resCard.addView(sc)
+        pagePhoto.addView(resCard)
+        root.addView(pagePhoto)
 
-        val engineRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
+        // PAGE 2: NAME & USERNAME OSINT FINDER
+        pageOsint = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8) }
+        }
+        val osintCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; background = cardBg(colSurface, colBorder, 16f); setPadding(dp(12), dp(12), dp(12), dp(12))
+        }
+        osintCard.addView(TextView(this).apply {
+            text = "SMART INSTAGRAM & MULTI-APP OSINT"; textSize = 12f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colCyan)
+        })
+        osintCard.addView(TextView(this).apply {
+            text = "Agar photo se ID na mile, toh friend ka Name + City ya koi guess Username daalein—yeh seedha Instagram aur social platforms scan karega."
+            textSize = 11f; setTextColor(colMuted); setPadding(0, dp(4), 0, dp(8))
+        })
+        nameQueryInput = EditText(this).apply {
+            hint = "Friend Name / Nickname (e.g. Rohan Verma)"; setHintTextColor(colMuted); setTextColor(colText); textSize = 13f
+            background = cardBg(colBg, colBorder, 10f); setPadding(dp(10), dp(9), dp(10), dp(9))
+        }
+        osintCard.addView(nameQueryInput)
+        cityQueryInput = EditText(this).apply {
+            hint = "City / School / Keyword (optional)"; setHintTextColor(colMuted); setTextColor(colText); textSize = 13f
+            background = cardBg(colBg, colBorder, 10f); setPadding(dp(10), dp(9), dp(10), dp(9))
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
         }
-        tabYandex = createTab("1. YANDEX (FACE)", "yandex")
-        tabGoogle = createTab("2. GOOGLE LENS", "google")
-        tabBing = createTab("3. BING VISUAL", "bing")
-        engineRow.addView(tabYandex); engineRow.addView(tabGoogle); engineRow.addView(tabBing)
-        root.addView(engineRow)
+        osintCard.addView(cityQueryInput)
+        osintCard.addView(Button(this).apply {
+            text = "FIND BY NAME ON INSTA & ALL APPS"; textSize = 11f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.BLACK)
+            background = cardBg(colCyan, colCyan, 10f); layoutParams = LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(8) }
+            setOnClickListener { runNameOsint() }
+        })
+        handleGuessInput = EditText(this).apply {
+            hint = "Guess Username (e.g. rohan_verma)"; setHintTextColor(colMuted); setTextColor(colText); textSize = 13f
+            background = cardBg(colBg, colBorder, 10f); setPadding(dp(10), dp(9), dp(10), dp(9))
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) }
+        }
+        osintCard.addView(handleGuessInput)
+        osintCard.addView(Button(this).apply {
+            text = "GENERATE & SCAN HANDLE VARIATIONS"; textSize = 11f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
+            background = cardBg(colPink, colPink, 10f); layoutParams = LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(8) }
+            setOnClickListener { runHandleVariations() }
+        })
+        pageOsint.addView(osintCard)
+        root.addView(pageOsint)
+
+        // PAGE 3: LIVE MULTI-ENGINE WEB SCANNER
+        pageWeb = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8) }
+        }
+        val engRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fun engTab(lbl: String, key: String): TextView = TextView(this).apply {
+            text = lbl; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(8))
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { if (key != "yandex") leftMargin = dp(6) }
+            setOnClickListener { activeEngine = key; updateTabUI(); currentUploadedUrl?.let { loadEngine(key, it) } }
+        }
+        tabYandex = engTab("YANDEX FACE", "yandex"); tabGoogle = engTab("GOOGLE LENS", "google"); tabBing = engTab("BING VISUAL", "bing")
+        engRow.addView(tabYandex); engRow.addView(tabGoogle); engRow.addView(tabBing)
+        pageWeb.addView(engRow)
 
         val webWrap = FrameLayout(this).apply {
-            background = cardBg(colCard, colBorder, 14f); setPadding(dp(2), dp(2), dp(2), dp(2))
+            background = cardBg(colSurface, colBorder, 14f); setPadding(dp(2), dp(2), dp(2), dp(2))
             layoutParams = LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(6) }
         }
         webView = WebView(this).apply {
             layoutParams = FrameLayout.LayoutParams(-1, -1); setBackgroundColor(colBg)
             settings.apply {
-                javaScriptEnabled = true; domStorageEnabled = true; loadWithOverviewMode = true
-                useWideViewPort = true; builtInZoomControls = true; displayZoomControls = false
-                mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-                userAgentString = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36"
+                javaScriptEnabled = true; domStorageEnabled = true; loadWithOverviewMode = true; useWideViewPort = true
+                builtInZoomControls = true; displayZoomControls = false; mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
             }
-            CookieManager.getInstance().setAcceptCookie(true)
-            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-            addJavascriptInterface(JsBridge(), "AndroidBridge")
-            webChromeClient = WebChromeClient()
+            CookieManager.getInstance().setAcceptCookie(true); CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+            addJavascriptInterface(JsBridge(), "AndroidBridge"); webChromeClient = WebChromeClient()
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView?, url: String?) {
-                    super.onPageFinished(view, url)
-                    injectExtractor()
-                    view?.postDelayed({ injectExtractor() }, 2500L)
-                    view?.postDelayed({ injectExtractor() }, 5500L)
+                    super.onPageFinished(view, url); injectExtractor()
+                    view?.postDelayed({ injectExtractor() }, 2500L); view?.postDelayed({ injectExtractor() }, 5500L)
                 }
             }
         }
-        webWrap.addView(webView); root.addView(webWrap)
-        setContentView(root); updateFilterUI(); updateTabUI()
+        webWrap.addView(webView); pageWeb.addView(webWrap); root.addView(pageWeb)
+        setContentView(root); switchPage("photo"); updateFilterUI(); updateTabUI()
 
         if (intent?.action == Intent.ACTION_SEND && intent.type?.startsWith("image/") == true) {
-            val sharedUri: Uri? = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+            val u: Uri? = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
             else @Suppress("DEPRECATION") intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
-            if (sharedUri != null) processPhotoUri(sharedUri)
+            if (u != null) processPhotoUri(u)
         }
     }
 
-    private fun createTab(label: String, engine: String): TextView {
-        val d = resources.displayMetrics.density
-        return TextView(this).apply {
-            text = label; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
-            setPadding(0, (8 * d).toInt(), 0, (8 * d).toInt())
-            layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { if (engine != "yandex") leftMargin = (6 * d).toInt() }
-            setOnClickListener { activeEngine = engine; updateTabUI(); currentUploadedUrl?.let { loadEngine(engine, it) } }
+    private fun promptAdminLock() {
+        val input = EditText(this).apply {
+            hint = "Enter Admin Password"; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        AlertDialog.Builder(this).setTitle("ADMIN LOCK").setMessage("Enter password to unlock Admin Panel:")
+            .setView(input).setPositiveButton("UNLOCK") { _, _ ->
+                if (input.text.toString().trim() == ADMIN_PASS) {
+                    isAdminUnlocked = true; adminPanel.visibility = View.VISIBLE; adminBtn.text = "ADMIN [OPEN]"
+                    toast("Admin Unlocked")
+                } else toast("Wrong Password!")
+            }.setNegativeButton("CANCEL", null).show()
+    }
+
+    private fun toggleAdminPanel() {
+        adminPanel.visibility = if (adminPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+    }
+
+    private fun switchPage(page: String) {
+        activePage = page
+        pagePhoto.visibility = if (page == "photo") View.VISIBLE else View.GONE
+        pageOsint.visibility = if (page == "osint") View.VISIBLE else View.GONE
+        pageWeb.visibility = if (page == "web") View.VISIBLE else View.GONE
+        listOf(navPhotoBtn to "photo", navOsintBtn to "osint", navWebBtn to "web").forEach { (tv, k) ->
+            val act = page == k
+            tv.background = cardBg(if (act) colCyan else colSurface, if (act) colCyan else colBorder, 10f)
+            tv.setTextColor(if (act) Color.BLACK else colMuted)
         }
     }
 
     private fun updateFilterUI() {
-        filterAllBtn.background = cardBg(if (!onlyInstagram) colAccent else colCardAlt, colBorder, 8f)
+        filterAllBtn.background = cardBg(if (!onlyInstagram) colCyan else colCard, colBorder, 8f)
         filterAllBtn.setTextColor(if (!onlyInstagram) Color.BLACK else colMuted)
-        filterInstaBtn.background = cardBg(if (onlyInstagram) colInsta else colCardAlt, colBorder, 8f)
+        filterInstaBtn.background = cardBg(if (onlyInstagram) colPink else colCard, colBorder, 8f)
         filterInstaBtn.setTextColor(if (onlyInstagram) Color.WHITE else colMuted)
     }
 
     private fun updateTabUI() {
-        listOf(tabYandex to "yandex", tabGoogle to "google", tabBing to "bing").forEach { (tv, key) ->
-            val active = activeEngine == key
-            tv.background = cardBg(if (active) colCardAlt else colCard, if (active) colAccent else colBorder, 10f)
-            tv.setTextColor(if (active) colAccent else colMuted)
+        listOf(tabYandex to "yandex", tabGoogle to "google", tabBing to "bing").forEach { (tv, k) ->
+            val act = activeEngine == k
+            tv.background = cardBg(if (act) colCard else colSurface, if (act) colCyan else colBorder, 10f)
+            tv.setTextColor(if (act) colCyan else colMuted)
         }
     }
 
     private fun openGallery() {
-        startActivityForResult(Intent.createChooser(Intent(Intent.ACTION_GET_CONTENT).apply { type = "image/*" }, "Select Friend Photo"), PICK_IMAGE_CODE)
+        startActivityForResult(Intent.createChooser(Intent(Intent.ACTION_GET_CONTENT).apply { type = "image/*" }, "Select Photo"), PICK_IMAGE_CODE)
     }
 
     @Deprecated("Deprecated in Java")
@@ -279,21 +396,28 @@ class MainActivity : Activity() {
     }
 
     private fun processPhotoUri(uri: Uri) {
-        foundMap.clear(); renderResults()
-        statusText.text = "Photo compress aur upload ho rahi hai..."; progressBar.visibility = View.VISIBLE
+        switchPage("photo"); statusText.text = "Photo optimize aur upload ho rahi hai..."; progressBar.visibility = View.VISIBLE
         Thread {
             try {
-                val bmp = decodeScaledBitmap(uri, 1024) ?: throw Exception("Photo read nahi ho payi")
+                val raw = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } ?: throw Exception("Photo read failed")
+                val maxD = if (swStripMeta.isChecked) 960 else 1280
+                val bmp = if (raw.width <= maxD && raw.height <= maxD) raw else {
+                    val sc = maxD.toFloat() / maxOf(raw.width, raw.height).toFloat()
+                    Bitmap.createScaledBitmap(raw, (raw.width * sc).toInt(), (raw.height * sc).toInt(), true)
+                }
                 runOnUiThread { previewImage.setImageBitmap(bmp) }
                 val baos = ByteArrayOutputStream(); bmp.compress(Bitmap.CompressFormat.JPEG, 85, baos)
-                val imgUrl = uploadTempImage(baos.toByteArray()) ?: throw Exception("Image upload failed - Internet check karein")
+                val imgUrl = uploadTempImage(baos.toByteArray()) ?: throw Exception("Upload failed - Internet check karein")
                 currentUploadedUrl = imgUrl
-                val serpKey = getSharedPreferences("profile_lens", Context.MODE_PRIVATE).getString("serpapi_key", "")?.trim().orEmpty()
-                if (serpKey.isNotEmpty()) querySerpApi(imgUrl, serpKey)
+                val key = apiKeyInput.text.toString().trim()
+                if (key.isNotEmpty()) querySerpApi(imgUrl, key)
                 runOnUiThread {
-                    progressBar.visibility = View.GONE
-                    statusText.text = "Scan chalu hai! Tabs badal kar teeno engines check karein"
-                    activeEngine = "yandex"; updateTabUI(); loadEngine("yandex", imgUrl)
+                    progressBar.visibility = View.GONE; statusText.text = "Scanning Yandex, Google Lens & Bing..."
+                    applyUserAgent(); activeEngine = "yandex"; updateTabUI(); loadEngine("yandex", imgUrl)
+                    if (swAutoCycle.isChecked) {
+                        webView.postDelayed({ if (currentUploadedUrl == imgUrl) { activeEngine = "google"; updateTabUI(); loadEngine("google", imgUrl) } }, 7500L)
+                        webView.postDelayed({ if (currentUploadedUrl == imgUrl) { activeEngine = "bing"; updateTabUI(); loadEngine("bing", imgUrl); statusText.text = "Scan complete! Upar results ya Tab 3 dekhein" } }, 15000L)
+                    }
                 }
             } catch (e: Exception) {
                 runOnUiThread { progressBar.visibility = View.GONE; statusText.text = "Error: ${e.message}" }
@@ -301,79 +425,82 @@ class MainActivity : Activity() {
         }.start()
     }
 
-    private fun decodeScaledBitmap(uri: Uri, maxDim: Int): Bitmap? {
-        val raw = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } ?: return null
-        if (raw.width <= maxDim && raw.height <= maxDim) return raw
-        val scale = maxDim.toFloat() / maxOf(raw.width, raw.height).toFloat()
-        return Bitmap.createScaledBitmap(raw, (raw.width * scale).toInt(), (raw.height * scale).toInt(), true)
+    private fun runNameOsint() {
+        val name = nameQueryInput.text.toString().trim()
+        val city = cityQueryInput.text.toString().trim()
+        if (name.isEmpty()) { toast("Pehle friend ka naam daalein"); return }
+        val q = URLEncoder.encode("\"$name\" $city site:instagram.com", "UTF-8")
+        applyUserAgent(); switchPage("web")
+        webView.loadUrl("https://www.google.com/search?q=$q")
+        toast("Instagram OSINT search chalu hai...")
+    }
+
+    private fun runHandleVariations() {
+        val raw = handleGuessInput.text.toString().trim().removePrefix("@").lowercase().replace(" ", "_")
+        if (raw.isEmpty()) { toast("Username daalein"); return }
+        val variants = listOf(raw, "${raw}_", "_$raw", "${raw}.official", "its.$raw", "${raw}01", "${raw}_1")
+        for (v in variants) {
+            val u = "https://www.instagram.com/$v/"
+            if (!foundMap.containsKey(u)) foundMap[u] = FoundProfile("IG", "@$v", u, "HandleGen")
+        }
+        renderResults(); switchPage("photo")
+        toast("7 Instagram handle variations ready!")
+    }
+
+    private fun applyUserAgent() {
+        webView.settings.userAgentString = if (swDesktopUa.isChecked)
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
+        else "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36"
     }
 
     private fun uploadTempImage(bytes: ByteArray): String? {
-        try {
-            val res = multipartPost("https://tmpfiles.org/api/v1/upload", "file", "photo.jpg", bytes, emptyMap())
-            return JSONObject(res).getJSONObject("data").getString("url").replace("https://tmpfiles.org/", "https://tmpfiles.org/dl/")
-        } catch (_: Exception) {}
-        try {
-            val res = multipartPost("https://catbox.moe/user/api.php", "fileToUpload", "photo.jpg", bytes, mapOf("reqtype" to "fileupload"))
-            if (res.startsWith("http")) return res.trim()
-        } catch (_: Exception) {}
-        try {
-            val res = multipartPost("https://0x0.st", "file", "photo.jpg", bytes, emptyMap())
-            if (res.startsWith("http")) return res.trim()
-        } catch (_: Exception) {}
+        try { val r = multipartPost("https://catbox.moe/user/api.php", "fileToUpload", "p.jpg", bytes, mapOf("reqtype" to "fileupload")); if (r.startsWith("http")) return r.trim() } catch (_: Exception) {}
+        try { val r = multipartPost("https://tmpfiles.org/api/v1/upload", "file", "p.jpg", bytes, emptyMap()); return JSONObject(r).getJSONObject("data").getString("url").replace("https://tmpfiles.org/", "https://tmpfiles.org/dl/") } catch (_: Exception) {}
+        try { val r = multipartPost("https://0x0.st", "file", "p.jpg", bytes, emptyMap()); if (r.startsWith("http")) return r.trim() } catch (_: Exception) {}
         return null
     }
 
-    private fun multipartPost(endpoint: String, fileField: String, fileName: String, fileBytes: ByteArray, fields: Map<String, String>): String {
-        val boundary = "----ProfileLensBoundary" + System.currentTimeMillis()
-        val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+    private fun multipartPost(ep: String, field: String, fn: String, bytes: ByteArray, fields: Map<String, String>): String {
+        val b = "----Comatozz" + System.currentTimeMillis()
+        val c = (URL(ep).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"; doOutput = true; connectTimeout = 15000; readTimeout = 20000
-            setRequestProperty("User-Agent", "ProfileLens/1.0")
-            setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+            setRequestProperty("User-Agent", "Mozilla/5.0"); setRequestProperty("Content-Type", "multipart/form-data; boundary=$b")
         }
-        DataOutputStream(conn.outputStream).use { out ->
-            for ((k, v) in fields) { out.writeBytes("--$boundary\r\nContent-Disposition: form-data; name=\"$k\"\r\n\r\n$v\r\n") }
-            out.writeBytes("--$boundary\r\nContent-Disposition: form-data; name=\"$fileField\"; filename=\"$fileName\"\r\nContent-Type: image/jpeg\r\n\r\n")
-            out.write(fileBytes)
-            out.writeBytes("\r\n--$boundary--\r\n")
+        DataOutputStream(c.outputStream).use { out ->
+            for ((k, v) in fields) out.writeBytes("--$b\r\nContent-Disposition: form-data; name=\"$k\"\r\n\r\n$v\r\n")
+            out.writeBytes("--$b\r\nContent-Disposition: form-data; name=\"$field\"; filename=\"$fn\"\r\nContent-Type: image/jpeg\r\n\r\n")
+            out.write(bytes); out.writeBytes("\r\n--$b--\r\n")
         }
-        val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
-        return stream.bufferedReader().use { it.readText() }
+        return (if (c.responseCode in 200..299) c.inputStream else c.errorStream).bufferedReader().use { it.readText() }
     }
 
-    private fun querySerpApi(imgUrl: String, apiKey: String) {
+    private fun querySerpApi(imgUrl: String, key: String) {
         try {
-            val api = "https://serpapi.com/search.json?engine=google_lens&url=${URLEncoder.encode(imgUrl, "UTF-8")}&api_key=$apiKey"
-            val matches = JSONObject(URL(api).readText()).optJSONArray("visual_matches") ?: return
-            for (i in 0 until matches.length()) {
-                val item = matches.getJSONObject(i)
-                extractFromText("${item.optString("link")} ${item.optString("title")}", "SerpApi")
-            }
+            val m = JSONObject(URL("https://serpapi.com/search.json?engine=google_lens&url=${URLEncoder.encode(imgUrl, "UTF-8")}&api_key=$key").readText()).optJSONArray("visual_matches") ?: return
+            for (i in 0 until m.length()) extractFromText("${m.getJSONObject(i).optString("link")} ${m.getJSONObject(i).optString("title")}", "SerpApi")
             runOnUiThread { renderResults() }
         } catch (_: Exception) {}
     }
 
     private fun loadEngine(engine: String, imgUrl: String) {
         val enc = URLEncoder.encode(imgUrl, "UTF-8")
-        val target = when (engine) {
+        webView.loadUrl(when (engine) {
             "google" -> "https://lens.google.com/uploadbyurl?url=$enc"
             "bing" -> "https://www.bing.com/images/search?view=detailv2&iss=sbi&q=imgurl:$enc"
             else -> "https://yandex.com/images/search?rpt=imageview&url=$enc"
-        }
-        webView.loadUrl(target)
+        })
     }
 
     private fun injectExtractor() {
-        val js = "(function(){try{var f=[];var l=document.querySelectorAll('a[href]');for(var i=0;i<l.length;i++){f.push((l[i].href||'')+' '+(l[i].innerText||''));}f.push(document.body?document.body.innerText.slice(0,15000):'');AndroidBridge.onRawDump(JSON.stringify(f));}catch(e){}})();"
+        val deep = if (swDeepDom.isChecked) "true" else "false"
+        val js = "(function(){try{var f=[];var l=document.querySelectorAll('a[href]');for(var i=0;i<l.length;i++){f.push((l[i].href||'')+' '+(l[i].innerText||''));}if($deep){var m=document.querySelectorAll('meta[content]');for(var j=0;j<m.length;j++){f.push(m[j].content||'');}f.push(document.body?document.body.innerText.slice(0,20000):'');}AndroidBridge.onRawDump(JSON.stringify(f));}catch(e){}})();"
         webView.evaluateJavascript(js, null)
     }
 
     inner class JsBridge {
-        @JavascriptInterface
-        fun onRawDump(jsonStr: String) {
+        @JavascriptInterface fun onRawDump(jsonStr: String) {
             try {
-                val arr = JSONArray(jsonStr)
-                var added = false
+                val arr = JSONArray(jsonStr); var added = false
                 for (i in 0 until arr.length()) if (extractFromText(arr.getString(i), activeEngine.uppercase())) added = true
                 if (added) runOnUiThread { renderResults() }
             } catch (_: Exception) {}
@@ -382,32 +509,28 @@ class MainActivity : Activity() {
 
     private fun extractFromText(blob: String, source: String): Boolean {
         var changed = false
-        val igReserved = setOf("p", "reel", "reels", "explore", "accounts", "stories", "tv", "about", "legal", "developer", "directory", "web")
+        val igSkip = setOf("p", "reel", "reels", "explore", "accounts", "stories", "tv", "about", "legal", "developer", "directory", "web")
         Regex("""https?://(?:www\.)?instagram\.com/([a-zA-Z0-9._]{2,30})/?""").findAll(blob).forEach { m ->
-            val user = m.groupValues[1].trimEnd('.')
-            if (user.lowercase() !in igReserved) {
-                val cleanUrl = "https://www.instagram.com/$user/"
-                if (!foundMap.containsKey(cleanUrl)) { foundMap[cleanUrl] = FoundProfile("IG", "@$user", cleanUrl, source); changed = true }
+            val u = m.groupValues[1].trimEnd('.')
+            if (u.lowercase() !in igSkip) {
+                val url = "https://www.instagram.com/$u/"
+                if (!foundMap.containsKey(url)) { foundMap[url] = FoundProfile("IG", "@$u", url, source); changed = true }
             }
         }
-        val otherRules = listOf(
+        val rules = listOf(
             Triple("TH", Regex("""https?://(?:www\.)?threads\.net/@?([a-zA-Z0-9._]{2,30})"""), "https://www.threads.net/@"),
             Triple("FB", Regex("""https?://(?:www\.|m\.)?facebook\.com/([a-zA-Z0-9.]{3,50})"""), "https://www.facebook.com/"),
             Triple("X", Regex("""https?://(?:www\.)?(?:twitter\.com|x\.com)/([a-zA-Z0-9_]{2,20})"""), "https://x.com/"),
             Triple("YT", Regex("""https?://(?:www\.)?youtube\.com/(@[a-zA-Z0-9._-]{2,30})"""), "https://www.youtube.com/"),
-            Triple("LI", Regex("""https?://(?:[a-z]{2,3}\.)?linkedin\.com/in/([a-zA-Z0-9_-]{2,60})"""), "https://www.linkedin.com/in/"),
-            Triple("PI", Regex("""https?://(?:[a-z]{2,3}\.)?pinterest\.(?:com|in)/([a-zA-Z0-9_]{2,30})/?"""), "https://www.pinterest.com/"),
             Triple("SC", Regex("""https?://(?:www\.)?snapchat\.com/add/([a-zA-Z0-9._-]{2,30})"""), "https://www.snapchat.com/add/"),
             Triple("TG", Regex("""https?://(?:t\.me|telegram\.me)/([a-zA-Z0-9_]{4,32})"""), "https://t.me/")
         )
-        val skip = setOf("sharer", "share", "login", "help", "watch", "groups", "events", "marketplace", "photo", "photos", "home", "explore", "search", "intent", "settings", "pin", "ideas", "today", "joinchat")
-        for ((tag, regex, prefix) in otherRules) {
-            regex.findAll(blob).forEach { m ->
-                val id = m.groupValues[1]
-                if (id.lowercase() !in skip) {
-                    val cleanUrl = "$prefix$id"
-                    if (!foundMap.containsKey(cleanUrl)) { foundMap[cleanUrl] = FoundProfile(tag, if (id.startsWith("@")) id else "@$id", cleanUrl, source); changed = true }
-                }
+        val skip = setOf("sharer", "share", "login", "help", "watch", "groups", "events", "marketplace", "photo", "photos", "home", "explore", "search", "intent", "settings")
+        for ((tag, rx, pre) in rules) rx.findAll(blob).forEach { m ->
+            val id = m.groupValues[1]
+            if (id.lowercase() !in skip) {
+                val url = "$pre$id"
+                if (!foundMap.containsKey(url)) { foundMap[url] = FoundProfile(tag, if (id.startsWith("@")) id else "@$id", url, source); changed = true }
             }
         }
         return changed
@@ -415,7 +538,8 @@ class MainActivity : Activity() {
 
     private fun renderResults() {
         resultsContainer.removeAllViews()
-        val list = foundMap.values.filter { !onlyInstagram || it.platform == "IG" }.take(6)
+        val list = foundMap.values.filter { !onlyInstagram || it.platform == "IG" }
+        countBadge.text = "${list.size}"
         if (list.isEmpty()) { emptyResultsText.visibility = View.VISIBLE; return }
         emptyResultsText.visibility = View.GONE
         val d = resources.displayMetrics.density
@@ -423,34 +547,28 @@ class MainActivity : Activity() {
         for (item in list) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                background = cardBg(colCardAlt, colBorder, 10f); setPadding(dp(8), dp(6), dp(8), dp(6))
+                background = cardBg(colCard, colBorder, 12f); setPadding(dp(10), dp(8), dp(10), dp(8))
                 layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) }
             }
-            val badgeColor = if (item.platform == "IG") colInsta else colAccent
+            val bc = if (item.platform == "IG") colPink else colCyan
             row.addView(TextView(this).apply {
                 text = item.platform; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
                 setTextColor(if (item.platform == "IG") Color.WHITE else Color.BLACK)
-                background = cardBg(badgeColor, badgeColor, 7f); layoutParams = LinearLayout.LayoutParams(dp(28), dp(24))
+                background = cardBg(bc, bc, 8f); layoutParams = LinearLayout.LayoutParams(dp(30), dp(26))
             })
-            val infoCol = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(8); rightMargin = dp(6) }
-            }
-            infoCol.addView(TextView(this).apply { text = item.handle; textSize = 12f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colText); maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
-            infoCol.addView(TextView(this).apply { text = "${item.source} • ${item.url}"; textSize = 9f; setTextColor(colMuted); maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
-            row.addView(infoCol)
+            val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(8); rightMargin = dp(6) } }
+            col.addView(TextView(this).apply { text = item.handle; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colText); maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+            col.addView(TextView(this).apply { text = "${item.source} • ${item.url}"; textSize = 9f; setTextColor(colMuted); maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+            row.addView(col)
             row.addView(TextView(this).apply {
                 text = "COPY"; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colText)
-                background = cardBg(colBg, colBorder, 7f); setPadding(dp(8), dp(5), dp(8), dp(5))
-                setOnClickListener {
-                    (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Profile", item.handle))
-                    toast("Copied: ${item.handle}")
-                }
+                background = cardBg(colBg, colBorder, 8f); setPadding(dp(8), dp(6), dp(8), dp(6))
+                setOnClickListener { (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("ID", item.handle)); toast("Copied ${item.handle}") }
             })
             row.addView(TextView(this).apply {
                 text = "OPEN"; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.BLACK)
-                background = cardBg(colGreen, colGreen, 7f); setPadding(dp(8), dp(5), dp(8), dp(5))
-                layoutParams = LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(5) }
+                background = cardBg(colEmerald, colEmerald, 8f); setPadding(dp(9), dp(6), dp(9), dp(6))
+                layoutParams = LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(6) }
                 setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.url))) }
             })
             resultsContainer.addView(row)
