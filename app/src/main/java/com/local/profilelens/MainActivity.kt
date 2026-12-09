@@ -78,7 +78,6 @@ class MainActivity : Activity() {
     private var onlyInstagram = false
     private var currentUploadedUrl: String? = null
     private var activeEngine = "yandex"
-    private var activePage = "photo"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -158,7 +157,7 @@ class MainActivity : Activity() {
             setOnClickListener { onClick() }
         }
         adminBtns.addView(adminAction("EXPORT IDs", colCyan, Color.BLACK) {
-            val dump = foundMap.values.joinToString("\n") { "${it.platform}: ${it.handle} -> ${it.url}" }
+            val dump = foundMap.values.joinToString("\n") { "${it.platform}: ${it.handle} ->${it.url}" }
             if (dump.isEmpty()) toast("Abhi koi ID list mein nahi hai")
             else { (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("OSINT", dump)); toast("All IDs copied!") }
         })
@@ -187,7 +186,6 @@ class MainActivity : Activity() {
         navRow.addView(navPhotoBtn); navRow.addView(navOsintBtn); navRow.addView(navWebBtn)
         root.addView(navRow)
 
-        // PAGE 1: PHOTO SCAN + RESULTS
         pagePhoto = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8) }
         }
@@ -242,7 +240,7 @@ class MainActivity : Activity() {
         resHead.addView(filterAllBtn); resHead.addView(filterInstaBtn)
         resCard.addView(resHead)
         emptyResultsText = TextView(this).apply {
-            text = "Abhi koi ID detect nahi hui. Photo upload karein ya Tab 2 (NAME / ID OSINT) se friend ka naam/handle search karein."
+            text = "Photo upload hone ke baad mile hue IDs yahan dikhenge, ya Tab 3 (LIVE SCANNER) par visual matches dekhein."
             textSize = 11f; setTextColor(colMuted); setPadding(0, dp(10), 0, dp(4))
         }
         resCard.addView(emptyResultsText)
@@ -252,7 +250,6 @@ class MainActivity : Activity() {
         pagePhoto.addView(resCard)
         root.addView(pagePhoto)
 
-        // PAGE 2: NAME & USERNAME OSINT FINDER
         pageOsint = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; visibility = View.GONE
             layoutParams = LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8) }
@@ -263,13 +260,10 @@ class MainActivity : Activity() {
         osintCard.addView(TextView(this).apply {
             text = "SMART INSTAGRAM & MULTI-APP OSINT"; textSize = 12f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colCyan)
         })
-        osintCard.addView(TextView(this).apply {
-            text = "Agar photo se ID na mile, toh friend ka Name + City ya koi guess Username daalein—yeh seedha Instagram aur social platforms scan karega."
-            textSize = 11f; setTextColor(colMuted); setPadding(0, dp(4), 0, dp(8))
-        })
         nameQueryInput = EditText(this).apply {
             hint = "Friend Name / Nickname (e.g. Rohan Verma)"; setHintTextColor(colMuted); setTextColor(colText); textSize = 13f
             background = cardBg(colBg, colBorder, 10f); setPadding(dp(10), dp(9), dp(10), dp(9))
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
         }
         osintCard.addView(nameQueryInput)
         cityQueryInput = EditText(this).apply {
@@ -294,10 +288,8 @@ class MainActivity : Activity() {
             background = cardBg(colPink, colPink, 10f); layoutParams = LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(8) }
             setOnClickListener { runHandleVariations() }
         })
-        pageOsint.addView(osintCard)
-        root.addView(pageOsint)
+        pageOsint.addView(osintCard); root.addView(pageOsint)
 
-        // PAGE 3: LIVE MULTI-ENGINE WEB SCANNER
         pageWeb = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; visibility = View.GONE
             layoutParams = LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8) }
@@ -359,7 +351,6 @@ class MainActivity : Activity() {
     }
 
     private fun switchPage(page: String) {
-        activePage = page
         pagePhoto.visibility = if (page == "photo") View.VISIBLE else View.GONE
         pageOsint.visibility = if (page == "osint") View.VISIBLE else View.GONE
         pageWeb.visibility = if (page == "web") View.VISIBLE else View.GONE
@@ -400,14 +391,14 @@ class MainActivity : Activity() {
         Thread {
             try {
                 val raw = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } ?: throw Exception("Photo read failed")
-                val maxD = if (swStripMeta.isChecked) 960 else 1280
+                val maxD = if (swStripMeta.isChecked) 900 else 1280
                 val bmp = if (raw.width <= maxD && raw.height <= maxD) raw else {
                     val sc = maxD.toFloat() / maxOf(raw.width, raw.height).toFloat()
                     Bitmap.createScaledBitmap(raw, (raw.width * sc).toInt(), (raw.height * sc).toInt(), true)
                 }
                 runOnUiThread { previewImage.setImageBitmap(bmp) }
-                val baos = ByteArrayOutputStream(); bmp.compress(Bitmap.CompressFormat.JPEG, 85, baos)
-                val imgUrl = uploadTempImage(baos.toByteArray()) ?: throw Exception("Upload failed - Internet check karein")
+                val baos = ByteArrayOutputStream(); bmp.compress(Bitmap.CompressFormat.JPEG, 82, baos)
+                val imgUrl = uploadTempImage(baos.toByteArray()) ?: throw Exception("Upload failed - Network/VPN check karein")
                 currentUploadedUrl = imgUrl
                 val key = apiKeyInput.text.toString().trim()
                 if (key.isNotEmpty()) querySerpApi(imgUrl, key)
@@ -416,7 +407,7 @@ class MainActivity : Activity() {
                     applyUserAgent(); activeEngine = "yandex"; updateTabUI(); loadEngine("yandex", imgUrl)
                     if (swAutoCycle.isChecked) {
                         webView.postDelayed({ if (currentUploadedUrl == imgUrl) { activeEngine = "google"; updateTabUI(); loadEngine("google", imgUrl) } }, 7500L)
-                        webView.postDelayed({ if (currentUploadedUrl == imgUrl) { activeEngine = "bing"; updateTabUI(); loadEngine("bing", imgUrl); statusText.text = "Scan complete! Upar results ya Tab 3 dekhein" } }, 15000L)
+                        webView.postDelayed({ if (currentUploadedUrl == imgUrl) { activeEngine = "bing"; updateTabUI(); loadEngine("bing", imgUrl); statusText.text = "Scan complete! Results ya Tab 3 dekhein" } }, 15000L)
                     }
                 }
             } catch (e: Exception) {
@@ -454,8 +445,9 @@ class MainActivity : Activity() {
     }
 
     private fun uploadTempImage(bytes: ByteArray): String? {
-        try { val r = multipartPost("https://catbox.moe/user/api.php", "fileToUpload", "p.jpg", bytes, mapOf("reqtype" to "fileupload")); if (r.startsWith("http")) return r.trim() } catch (_: Exception) {}
         try { val r = multipartPost("https://tmpfiles.org/api/v1/upload", "file", "p.jpg", bytes, emptyMap()); return JSONObject(r).getJSONObject("data").getString("url").replace("https://tmpfiles.org/", "https://tmpfiles.org/dl/") } catch (_: Exception) {}
+        try { val r = multipartPost("https://uguu.se/upload", "files[]", "p.jpg", bytes, emptyMap()); return JSONObject(r).getJSONArray("files").getJSONObject(0).getString("url") } catch (_: Exception) {}
+        try { val r = multipartPost("https://catbox.moe/user/api.php", "fileToUpload", "p.jpg", bytes, mapOf("reqtype" to "fileupload")); if (r.startsWith("http")) return r.trim() } catch (_: Exception) {}
         try { val r = multipartPost("https://0x0.st", "file", "p.jpg", bytes, emptyMap()); if (r.startsWith("http")) return r.trim() } catch (_: Exception) {}
         return null
     }
@@ -463,7 +455,7 @@ class MainActivity : Activity() {
     private fun multipartPost(ep: String, field: String, fn: String, bytes: ByteArray, fields: Map<String, String>): String {
         val b = "----Comatozz" + System.currentTimeMillis()
         val c = (URL(ep).openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"; doOutput = true; connectTimeout = 15000; readTimeout = 20000
+            requestMethod = "POST"; doOutput = true; connectTimeout = 9000; readTimeout = 12000
             setRequestProperty("User-Agent", "Mozilla/5.0"); setRequestProperty("Content-Type", "multipart/form-data; boundary=$b")
         }
         DataOutputStream(c.outputStream).use { out ->
