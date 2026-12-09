@@ -1,6 +1,6 @@
 {
-  "versionCode": 6,
-  "versionName": "4.2-ROG",
+  "versionCode": 7,
+  "versionName": "4.3-ROG",
   "apkUrl": "https://github.com/vk4555/ProfileLens/releases/latest/download/ROG-HUB.apk",
-  "notes": "Color-Coded Live FPS Meter (Green/Yellow/Red) + HUD Size S/M/L + 4 Aim Crosshair Styles"
+  "notes": "Fixed Live Cloud License Bucket for 1-Device VIP Code & Reinstall Restore"
 }
