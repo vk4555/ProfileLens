@@ -270,8 +270,19 @@ class MainActivity : Activity() {
             refreshStatus(); log("$wRes | $sRes")
         })
         actionCard.addView(boostButton("PRO: THERMAL BYPASS & GAME MODE", "Prevents FPS drop when phone heats up", true, colCrimson, colBlue) {
-            val res = GamingEngine.runPrivileged("cmd thermalservice override-status 0; cmd game mode performance", selectedMode)
-            log("Thermal Bypass + Game Mode: $res")
+            val saved = prefs.getStringSet("saved_games", emptySet()).orEmpty().toMutableSet()
+            if (saved.isEmpty()) {
+                listOf("com.dts.freefireth", "com.dts.freefiremax", "com.pubg.imobile", "com.tencent.ig").forEach { pkg ->
+                    if (packageManager.getLaunchIntentForPackage(pkg) != null) saved.add(pkg)
+                }
+            }
+            val cmds = mutableListOf("cmd thermalservice override-status 0")
+            for (pkg in saved) {
+                cmds.add("cmd game mode performance $pkg")
+            }
+            val res = GamingEngine.runPrivileged(cmds.joinToString("; "), selectedMode)
+            val info = if (saved.isEmpty()) "Thermal Override ON (Add games in Game Space for Game Mode)" else "${saved.size} game(s) set to Performance"
+            log("$info | $res")
         })
         actionCard.addView(boostButton("PRO: DEEP BLOAT FREEZER & GPU BOOST", "Forces hardware GPU priority for games", true, colCrimson, colPurple) {
             val res = GamingEngine.runPrivileged("setprop debug.egl.hw 1; setprop debug.sf.hw 1", selectedMode)
