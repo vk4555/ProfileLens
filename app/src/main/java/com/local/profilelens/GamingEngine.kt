@@ -120,7 +120,7 @@ object GamingEngine {
     fun stabilizeNetwork(mode: Mode): String {
         val ms = measurePingMs()
         val priv = runPrivileged("ndc resolver flushdefaultif ; settings put global private_dns_mode opportunistic", mode)
-        return "Ping ${if (ms > 0) "${ms}ms" else "Checked"} \vert{} $priv"
+        return "Ping ${if (ms > 0) "${ms}ms" else "Checked"} ert{} $priv"
     }
 
     fun boostTouchAndAnimations(mode: Mode): String {
@@ -132,7 +132,7 @@ object GamingEngine {
         try { ContentResolver.setMasterSyncAutomatically(false) } catch (_: Exception) {}
         val ram = boostRamStandard(ctx)
         val priv = runPrivileged("cmd deviceidle force-idle ", mode)
-        return "Auto-Sync Paused • $ram \vert{}$priv"
+        return "Auto-Sync Paused • $ram ert{}$priv"
     }
 
     fun lockWindowRefreshRate(act: Activity, targetHz: Float): String {

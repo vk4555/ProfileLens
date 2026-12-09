@@ -239,7 +239,7 @@ class MainActivity : Activity() {
         // 5 SOLID FREE OPTIONS
         actionCard.addView(boostButton("FREE: TURBO RAM & CACHE CLEANER", "Background apps & junk cache flush", false, colBlue, colPurple) {
             val std = GamingEngine.boostRamStandard(this)
-            val priv = GamingEngine.runPrivileged("pm trim-caches 1024M; sync; echo 3 > /proc/sys/vm/drop_caches 2>/dev/null", selectedMode)
+            val priv = GamingEngine.runPrivileged("pm trim-caches 1024M; sync; echo 3 > /proc/sys/vm/drop_caches ", selectedMode)
             refreshStatus(); log("$std | $priv")
         })
         actionCard.addView(boostButton("FREE: FLOATING FPS & TEMP HUD", "Live draggable overlay during games", false, colPurple, colBlue) {
