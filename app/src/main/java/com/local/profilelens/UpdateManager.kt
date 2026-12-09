@@ -22,7 +22,15 @@ object UpdateManager {
     fun checkForUpdates(act: Activity, silent: Boolean = true) {
         Thread {
             try {
-                val raw = URL("$VERSION_JSON_URL?t=${System.currentTimeMillis()}").readText()
+                val urls = listOf(
+                    "https://cdn.jsdelivr.net/gh/vk4555/ProfileLens@main/version.json?t=${System.currentTimeMillis()}",
+                    "$VERSION_JSON_URL?t=${System.currentTimeMillis()}"
+                )
+                var raw = ""
+                for (u in urls) {
+                    try { raw = URL(u).readText(); if (raw.contains("versionCode")) break } catch (_: Exception) {}
+                }
+                if (raw.isEmpty()) throw Exception("Unreachable")
                 val obj = JSONObject(raw)
                 val remoteCode = obj.optInt("versionCode", CURRENT_VERSION_CODE)
                 val remoteName = obj.optString("versionName", CURRENT_VERSION_NAME)
