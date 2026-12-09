@@ -17,7 +17,8 @@ data class AppTheme(
 )
 
 object ThemeManager {
-    private const val CLOUD_THEME_URL = "https://kvdb.io/RogHubLicenseVault2026X9/global_theme"
+    private const val CLOUD_THEME_URL = "https://api.restful-api.dev/objects/ff808181a2289a8e01a25b56e5cd256b"
+    private const val WRAP_DATA = true
 
     val THEMES = listOf(
         AppTheme("CRIMSON", "ROG CRIMSON", Color.parseColor("#05050A"), Color.parseColor("#FF1E42"), Color.parseColor("#8B5CF6"), Color.parseColor("#00F0FF"), Color.argb(160, 20, 12, 26)),
@@ -64,29 +65,21 @@ object ThemeManager {
 
         Thread {
             val ok = try {
-                val payload = JSONObject().apply {
-                    put("theme", themeId)
-                    put("ui", uiStyle)
-                    put("ts", ts)
-                }.toString()
+                val inner = JSONObject().apply { put("theme", themeId); put("ui", uiStyle); put("ts", ts) }
+                val body = if (WRAP_DATA) JSONObject().apply { put("name", "roghub"); put("data", inner) }.toString() else inner.toString()
                 val c = (URL(CLOUD_THEME_URL).openConnection() as HttpURLConnection).apply {
-                    requestMethod = "POST"; doOutput = true; connectTimeout = 6000; readTimeout = 6000
+                    requestMethod = "PUT"; doOutput = true; connectTimeout = 8000; readTimeout = 8000
+                    setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36")
                     setRequestProperty("Content-Type", "application/json")
+                    setRequestProperty("Origin", "https://jsonblob.com")
+                    setRequestProperty("Referer", "https://jsonblob.com/")
+                    setRequestProperty("Security-key", "roghub2026")
                 }
-                c.outputStream.use { it.write(payload.toByteArray()) }
+                c.outputStream.use { it.write(body.toByteArray()) }
                 c.responseCode in 200..299
             } catch (_: Exception) { false }
             onDone(ok)
         }.start()
-    }
-
-    fun resetTheme(ctx: Context) {
-        ctx.getSharedPreferences("rog_hub_prefs", Context.MODE_PRIVATE).edit()
-            .remove("admin_only_theme")
-            .remove("admin_only_ui")
-            .putString("global_theme", "CRIMSON")
-            .putString("global_ui", "GLASS")
-            .apply()
     }
 
     fun syncGlobalTheme(ctx: Context, onChanged: () -> Unit) {
@@ -95,11 +88,17 @@ object ThemeManager {
         Thread {
             try {
                 val c = (URL(CLOUD_THEME_URL).openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"; connectTimeout = 6000; readTimeout = 6000
+                    requestMethod = "GET"; connectTimeout = 8000; readTimeout = 8000
+                    setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36")
+                    setRequestProperty("Accept", "application/json")
+                    setRequestProperty("Origin", "https://jsonblob.com")
+                    setRequestProperty("Referer", "https://jsonblob.com/")
+                    setRequestProperty("Security-key", "roghub2026")
                 }
                 if (c.responseCode in 200..299) {
                     val raw = c.inputStream.bufferedReader().use { it.readText() }
-                    val o = JSONObject(raw)
+                    val parsed = JSONObject(raw)
+                    val o = if (WRAP_DATA && parsed.has("data")) parsed.getJSONObject("data") else parsed
                     val t = o.optString("theme", "CRIMSON")
                     val u = o.optString("ui", "GLASS")
                     val oldT = p.getString("global_theme", "CRIMSON")
