@@ -4,7 +4,6 @@ import android.app.Activity
 import android.app.ActivityManager
 import android.content.ContentResolver
 import android.content.Context
-import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -12,7 +11,9 @@ import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.BatteryManager
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.provider.Settings
 import android.view.Gravity
@@ -30,6 +31,8 @@ object GamingEngine {
     enum class Mode { AUTO, ROOT, SHIZUKU, STANDARD }
 
     private var overlayView: TextView? = null
+    private var crosshairView: TextView? = null
+    private var hudHandler: Handler? = null
     private const val GIFT_SECRET = "RIYAL_ROGHUB_VIP_2026"
 
     fun hasRoot(): Boolean {
@@ -87,7 +90,7 @@ object GamingEngine {
                 out.trim().ifEmpty { "[SHIZUKU OK] Applied" }
             } catch (e: Exception) { "[SHIZUKU ERR] ${e.message}" }
         }
-        return "[STANDARD] Optimized"
+        return "[STANDARD] Applied"
     }
 
     fun getTelemetry(ctx: Context): Map<String, String> {
@@ -119,20 +122,21 @@ object GamingEngine {
 
     fun stabilizeNetwork(mode: Mode): String {
         val ms = measurePingMs()
-        val priv = runPrivileged("ndc resolver flushdefaultif ; settings put global private_dns_mode opportunistic", mode)
-        return "Ping ${if (ms > 0) "${ms}ms" else "Checked"} ert{} $priv"
-    }
-
-    fun boostTouchAndAnimations(mode: Mode): String {
-        val priv = runPrivileged("settings put global window_animation_scale 0.5; settings put global transition_animation_scale 0.5; settings put global animator_duration_scale 0.5", mode)
-        return "Touch & UI Speed 2x | $priv"
+        val priv = runPrivileged("ndc resolver flushdefaultif; settings put global private_dns_mode opportunistic", mode)
+        return "Ping ${if (ms > 0) "${ms}ms" else "Checked"} \vert{} $priv"
     }
 
     fun batteryCooldown(ctx: Context, mode: Mode): String {
         try { ContentResolver.setMasterSyncAutomatically(false) } catch (_: Exception) {}
         val ram = boostRamStandard(ctx)
-        val priv = runPrivileged("cmd deviceidle force-idle ", mode)
-        return "Auto-Sync Paused • $ram ert{}$priv"
+        val priv = runPrivileged("cmd deviceidle force-idle", mode)
+        return "Auto-Sync OFF • $ram \vert{}$priv"
+    }
+
+    fun applyHyperTouchAndGpu(mode: Mode): String {
+        val cmd = "settings put system pointer_speed 7; settings put global window_animation_scale 0.25; settings put global transition_animation_scale 0.25; settings put global animator_duration_scale 0.25; setprop debug.egl.hw 1; setprop debug.sf.latch_unsignaled 1"
+        val res = runPrivileged(cmd, mode)
+        return "Hyper Touch (7/7) + 0.25x Speed + GPU Latch | $res"
     }
 
     fun lockWindowRefreshRate(act: Activity, targetHz: Float): String {
@@ -161,18 +165,14 @@ object GamingEngine {
         val chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
         val rnd = SecureRandom()
         val salt = (1..4).map { chars[rnd.nextInt(chars.length)] }.joinToString("")
-        val sig = signSalt(salt)
-        return "ROG-VIP-$salt-$sig"
+        return "ROG-VIP-$salt-${signSalt(salt)}"
     }
 
     fun verifyVipCode(rawCode: String): Boolean {
-        val clean = rawCode.trim().uppercase()
-        val parts = clean.split("-")
+        val parts = rawCode.trim().uppercase().split("-")
         if (parts.size != 4 || parts[0] != "ROG" || parts[1] != "VIP") return false
-        val salt = parts[2]
-        val sig = parts[3]
-        if (salt.length != 4 || sig.length != 4) return false
-        return signSalt(salt) == sig
+        if (parts[2].length != 4 || parts[3].length != 4) return false
+        return signSalt(parts[2]) == parts[3]
     }
 
     private fun signSalt(salt: String): String {
@@ -183,22 +183,22 @@ object GamingEngine {
     fun toggleFloatingHud(ctx: Context): String {
         val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
         if (overlayView != null) {
+            hudHandler?.removeCallbacksAndMessages(null)
             try { wm.removeView(overlayView) } catch (_: Exception) {}
             overlayView = null
             return "Floating Gaming HUD OFF"
         }
         if (!Settings.canDrawOverlays(ctx)) return "NEED_OVERLAY_PERM"
+        val th = ThemeManager.getActiveTheme(ctx)
         val tv = TextView(ctx).apply {
-            val t = getTelemetry(ctx)
-            text = "ROG HUD • ${t["hz"]} • ${t["temp"]} • RAM ${t["ram"]?.substringBefore(" ")}"
             textSize = 13f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.parseColor("#00F0FF"))
+            setTextColor(th.accent)
             setPadding(28, 14, 28, 14)
             background = GradientDrawable().apply {
-                setColor(Color.argb(220, 8, 8, 16))
+                setColor(Color.argb(225, 8, 8, 16))
                 cornerRadius = 26f
-                setStroke(2, Color.parseColor("#FF1E42"))
+                setStroke(2, th.primary)
             }
         }
         val params = WindowManager.LayoutParams(
@@ -219,6 +219,46 @@ object GamingEngine {
         }
         wm.addView(tv, params)
         overlayView = tv
-        return "Floating Gaming HUD ON (Drag anywhere)"
+
+        val h = Handler(Looper.getMainLooper())
+        hudHandler = h
+        val ticker = object : Runnable {
+            override fun run() {
+                if (overlayView == null) return
+                val t = getTelemetry(ctx)
+                overlayView?.text = "ROG LIVE • ${t["hz"]} • ${t["temp"]} • RAM ${t["ram"]?.substringBefore(" ")}"
+                h.postDelayed(this, 2000)
+            }
+        }
+        ticker.run()
+        return "Live Gaming HUD ON (Auto-refreshing every 2s)"
+    }
+
+    fun toggleProCrosshair(ctx: Context): String {
+        val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        if (crosshairView != null) {
+            try { wm.removeView(crosshairView) } catch (_: Exception) {}
+            crosshairView = null
+            return "Pro Aim Crosshair OFF"
+        }
+        if (!Settings.canDrawOverlays(ctx)) return "NEED_OVERLAY_PERM"
+        val th = ThemeManager.getActiveTheme(ctx)
+        val cv = TextView(ctx).apply {
+            text = "⊕"
+            textSize = 22f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(th.accent)
+            setShadowLayer(6f, 0f, 0f, th.primary)
+        }
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+            PixelFormat.TRANSLUCENT
+        ).apply { gravity = Gravity.CENTER }
+        wm.addView(cv, params)
+        crosshairView = cv
+        return "Pro Aim Crosshair ON (Center Screen Locked)"
     }
 }

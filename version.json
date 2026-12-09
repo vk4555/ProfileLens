@@ -1,6 +1,6 @@
 {
   "versionCode": 4,
-  "versionName": "3.1-ROG",
+  "versionName": "4.0-ROG",
   "apkUrl": "https://github.com/vk4555/ProfileLens/releases/latest/download/ROG-HUB.apk",
-  "notes": "Fixed Thermal Bypass & Game Mode package argument bug"
+  "notes": "Admin Theme/Color Studio (All Users vs Admin Only) + Ultra Smoothness & Aim Crosshair"
 }

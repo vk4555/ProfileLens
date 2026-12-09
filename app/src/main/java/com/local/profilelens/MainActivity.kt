@@ -20,11 +20,8 @@ class MainActivity : Activity() {
     private val PICK_PROOF_CODE = 2002
     private val ADMIN_PASS = "RIYAL"
 
-    private val colBlack = Color.parseColor("#05050A")
-    private val colCrimson = Color.parseColor("#FF1E42")
-    private val colPurple = Color.parseColor("#8B5CF6")
-    private val colBlue = Color.parseColor("#2563EB")
-    private val colCyan = Color.parseColor("#00F0FF")
+    private lateinit var activeTheme: AppTheme
+    private var activeUiStyle = "GLASS"
     private val colEmerald = Color.parseColor("#10B981")
     private val colAmber = Color.parseColor("#F59E0B")
     private val colWhite = Color.parseColor("#FFFFFF")
@@ -51,35 +48,52 @@ class MainActivity : Activity() {
     private lateinit var pagePro: ScrollView
     private lateinit var pageAdmin: ScrollView
 
+    private lateinit var deviceInfoText: TextView
     private lateinit var redeemInput: EditText
+    private lateinit var redeemStatusText: TextView
     private lateinit var upiDisplayText: TextView
     private lateinit var utrInput: EditText
     private lateinit var verifyStatusText: TextView
+
+    private var selectedAdminThemeId = "CRIMSON"
+    private var selectedAdminUiStyle = "GLASS"
+    private lateinit var adminThemePreviewText: TextView
     private lateinit var adminUpiInput: EditText
     private lateinit var generatedCodeText: TextView
+    private lateinit var inspectInput: EditText
+    private lateinit var inspectResultText: TextView
     private lateinit var adminShellInput: EditText
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = colBlack
-        window.navigationBarColor = colBlack
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         prefs = getSharedPreferences("rog_hub_prefs", Context.MODE_PRIVATE)
+        activeTheme = ThemeManager.getActiveTheme(this)
+        activeUiStyle = ThemeManager.getActiveUiStyle(this)
+        selectedAdminThemeId = activeTheme.id
+        selectedAdminUiStyle = activeUiStyle
+
+        window.statusBarColor = activeTheme.bg
+        window.navigationBarColor = activeTheme.bg
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val d = resources.displayMetrics.density
         fun dp(v: Int): Int = (v * d).toInt()
 
-        val root = FrameLayout(this).apply { setBackgroundColor(colBlack) }
+        val root = FrameLayout(this).apply { setBackgroundColor(activeTheme.bg) }
         val glowBg = object : View(this) {
             private val p = Paint(Paint.ANTI_ALIAS_FLAG)
             override fun onDraw(c: Canvas) {
                 super.onDraw(c)
+                if (activeUiStyle == "OLED") return
                 val w = width.toFloat(); val h = height.toFloat()
                 if (w <= 0f) return
-                p.shader = RadialGradient(w * 0.15f, h * 0.1f, w * 0.75f, intArrayOf(Color.argb(145, 255, 30, 66), Color.TRANSPARENT), null, Shader.TileMode.CLAMP)
+                val c1 = Color.argb(140, Color.red(activeTheme.primary), Color.green(activeTheme.primary), Color.blue(activeTheme.primary))
+                val c2 = Color.argb(130, Color.red(activeTheme.secondary), Color.green(activeTheme.secondary), Color.blue(activeTheme.secondary))
+                val c3 = Color.argb(120, Color.red(activeTheme.accent), Color.green(activeTheme.accent), Color.blue(activeTheme.accent))
+                p.shader = RadialGradient(w * 0.15f, h * 0.1f, w * 0.75f, intArrayOf(c1, Color.TRANSPARENT), null, Shader.TileMode.CLAMP)
                 c.drawCircle(w * 0.15f, h * 0.1f, w * 0.75f, p)
-                p.shader = RadialGradient(w * 0.88f, h * 0.42f, w * 0.7f, intArrayOf(Color.argb(135, 139, 92, 246), Color.TRANSPARENT), null, Shader.TileMode.CLAMP)
+                p.shader = RadialGradient(w * 0.88f, h * 0.42f, w * 0.7f, intArrayOf(c2, Color.TRANSPARENT), null, Shader.TileMode.CLAMP)
                 c.drawCircle(w * 0.88f, h * 0.42f, w * 0.7f, p)
-                p.shader = RadialGradient(w * 0.25f, h * 0.88f, w * 0.75f, intArrayOf(Color.argb(130, 37, 99, 235), Color.TRANSPARENT), null, Shader.TileMode.CLAMP)
+                p.shader = RadialGradient(w * 0.25f, h * 0.88f, w * 0.75f, intArrayOf(c3, Color.TRANSPARENT), null, Shader.TileMode.CLAMP)
                 c.drawCircle(w * 0.25f, h * 0.88f, w * 0.75f, p)
             }
         }.apply {
@@ -95,11 +109,11 @@ class MainActivity : Activity() {
 
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            background = glassCard(Color.argb(165, 18, 10, 22), 110, 20f); setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = styledCard(activeTheme.cardTint, 115, 20f); setPadding(dp(14), dp(12), dp(14), dp(12))
         }
         header.addView(TextView(this).apply {
             text = "ROG"; textSize = 17f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
-            setTextColor(colWhite); background = gradPill(colCrimson, colPurple, 12f)
+            setTextColor(colWhite); background = gradPill(activeTheme.primary, activeTheme.secondary, 12f)
             layoutParams = LinearLayout.LayoutParams(dp(50), dp(46))
         })
         val tCol = LinearLayout(this).apply {
@@ -109,14 +123,14 @@ class MainActivity : Activity() {
             text = "ROG HUB"; textSize = 22f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colWhite); letterSpacing = 0.08f
         })
         modeStatusText = TextView(this).apply {
-            text = "ENGINE: DETECTING..."; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colCyan)
+            text = "ENGINE: DETECTING..."; textSize = 12f; typeface = Typeface.DEFAULT_BOLD; setTextColor(activeTheme.accent)
         }
         tCol.addView(modeStatusText)
         header.addView(tCol)
 
         tierBadge = TextView(this).apply {
             text = "FREE"; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colWhite)
-            setPadding(dp(13), dp(9), dp(13), dp(9))
+            setPadding(dp(12), dp(9), dp(12), dp(9))
         }
         header.addView(tierBadge)
         mainCol.addView(header)
@@ -139,9 +153,8 @@ class MainActivity : Activity() {
         pageBoost = ScrollView(this).apply { layoutParams = LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(10) } }
         val boostCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
-        // Telemetry Strip
         val teleCard = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; background = glassCard(Color.argb(150, 14, 14, 28), 95, 20f)
+            orientation = LinearLayout.HORIZONTAL; background = styledCard(activeTheme.cardTint, 95, 20f)
             setPadding(dp(10), dp(12), dp(10), dp(12))
         }
         fun teleCell(title: String, color: Int): Pair<LinearLayout, TextView> {
@@ -151,16 +164,15 @@ class MainActivity : Activity() {
             box.addView(valTv); box.addView(lblTv)
             return box to valTv
         }
-        val (c1, v1) = teleCell("FREE RAM", colCyan); teleRam = v1
-        val (c2, v2) = teleCell("TEMP", colCrimson); teleTemp = v2
-        val (c3, v3) = teleCell("REFRESH", colPurple); teleHz = v3
+        val (c1, v1) = teleCell("FREE RAM", activeTheme.accent); teleRam = v1
+        val (c2, v2) = teleCell("TEMP", activeTheme.primary); teleTemp = v2
+        val (c3, v3) = teleCell("REFRESH", activeTheme.secondary); teleHz = v3
         val (c4, v4) = teleCell("PING", colEmerald); telePing = v4
         teleCard.addView(c1); teleCard.addView(c2); teleCard.addView(c3); teleCard.addView(c4)
         boostCol.addView(teleCard)
 
-        // MY GAME SPACE (ADD GAME + BOOST LAUNCH)
         val gameSpaceCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; background = glassCard(Color.argb(155, 16, 14, 32), 100, 20f)
+            orientation = LinearLayout.VERTICAL; background = styledCard(activeTheme.cardTint, 100, 20f)
             setPadding(dp(14), dp(12), dp(14), dp(12)); layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
         }
         val gsHead = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -170,7 +182,7 @@ class MainActivity : Activity() {
         })
         gsHead.addView(TextView(this).apply {
             text = "+ ADD GAME"; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colWhite)
-            background = gradPill(colEmerald, colBlue, 12f); setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = gradPill(activeTheme.primary, activeTheme.secondary, 12f); setPadding(dp(12), dp(8), dp(12), dp(8))
             setOnClickListener { openAddGameDialog() }
         })
         gameSpaceCard.addView(gsHead)
@@ -183,16 +195,15 @@ class MainActivity : Activity() {
         gameSpaceCard.addView(gamesContainer)
         boostCol.addView(gameSpaceCard)
 
-        // Execution Mode Switcher
         val modeCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; background = glassCard(Color.argb(150, 14, 14, 28), 95, 20f)
+            orientation = LinearLayout.VERTICAL; background = styledCard(activeTheme.cardTint, 95, 20f)
             setPadding(dp(12), dp(12), dp(12), dp(12)); layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
         }
-        modeCard.addView(TextView(this).apply { text = "EXECUTION ENGINE (ROOT / SHIZUKU / NON-ROOT)"; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colCyan) })
+        modeCard.addView(TextView(this).apply { text = "EXECUTION ENGINE (ROOT / SHIZUKU / NON-ROOT)"; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(activeTheme.accent) })
         val modeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) } }
         fun modePill(lbl: String, m: GamingEngine.Mode): TextView = TextView(this).apply {
             text = lbl; textSize = 12f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(colWhite)
-            background = glassCard(Color.argb(165, 24, 18, 42), 90, 10f); setPadding(0, dp(10), 0, dp(10))
+            background = styledCard(Color.argb(175, 20, 20, 36), 90, 10f); setPadding(0, dp(10), 0, dp(10))
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(4) }
             setOnClickListener {
                 selectedMode = m
@@ -207,12 +218,11 @@ class MainActivity : Activity() {
         modeCard.addView(modeRow)
         boostCol.addView(modeCard)
 
-        // Free & Pro Performance Modules
         val actionCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; background = glassCard(Color.argb(150, 14, 14, 28), 95, 20f)
+            orientation = LinearLayout.VERTICAL; background = styledCard(activeTheme.cardTint, 95, 20f)
             setPadding(dp(12), dp(12), dp(12), dp(12)); layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
         }
-        actionCard.addView(TextView(this).apply { text = "GAMING BOOSTERS & TWEAKS"; textSize = 15f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colWhite) })
+        actionCard.addView(TextView(this).apply { text = "GAMING BOOSTERS & SMOOTHNESS ENGINE"; textSize = 15f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colWhite) })
 
         fun boostButton(title: String, sub: String, isProFeature: Boolean, c1: Int, c2: Int, action: () -> Unit): LinearLayout {
             return LinearLayout(this).apply {
@@ -236,118 +246,159 @@ class MainActivity : Activity() {
             }
         }
 
-        // 5 SOLID FREE OPTIONS
-        actionCard.addView(boostButton("FREE: TURBO RAM & CACHE CLEANER", "Background apps & junk cache flush", false, colBlue, colPurple) {
+        // 4 FREE MODULES
+        actionCard.addView(boostButton("FREE: TURBO RAM & CACHE CLEANER", "Background apps & junk cache flush", false, activeTheme.secondary, Color.parseColor("#1D4ED8")) {
             val std = GamingEngine.boostRamStandard(this)
-            val priv = GamingEngine.runPrivileged("pm trim-caches 1024M; sync; echo 3 > /proc/sys/vm/drop_caches ", selectedMode)
+            val priv = GamingEngine.runPrivileged("pm trim-caches 1024M; sync", selectedMode)
             refreshStatus(); log("$std | $priv")
         })
-        actionCard.addView(boostButton("FREE: FLOATING FPS & TEMP HUD", "Live draggable overlay during games", false, colPurple, colBlue) {
+        actionCard.addView(boostButton("FREE: LIVE FPS, TEMP & RAM HUD", "Auto-updating draggable overlay during games", false, Color.parseColor("#1D4ED8"), activeTheme.secondary) {
             val res = GamingEngine.toggleFloatingHud(this)
             if (res == "NEED_OVERLAY_PERM") {
                 startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
                 toast("Display over other apps permission allow karein")
             } else log(res)
         })
-        actionCard.addView(boostButton("FREE: DNS PING & LAG STABILIZER", "Lowers network jitter & checks latency", false, colBlue, colPurple) {
+        actionCard.addView(boostButton("FREE: DNS PING & LAG STABILIZER", "Lowers network jitter & checks latency", false, activeTheme.secondary, Color.parseColor("#1D4ED8")) {
             Thread {
                 val res = GamingEngine.stabilizeNetwork(selectedMode)
                 runOnUiThread { refreshStatus(); log(res) }
             }.start()
         })
-        actionCard.addView(boostButton("FREE: TOUCH & UI SPEED BOOST (2X)", "Faster response & 0.5x window transitions", false, colPurple, colBlue) {
-            log(GamingEngine.boostTouchAndAnimations(selectedMode))
-        })
-        actionCard.addView(boostButton("FREE: BATTERY COOL-DOWN & SYNC OFF", "Stops background sync & heating", false, colBlue, colPurple) {
+        actionCard.addView(boostButton("FREE: BATTERY COOL-DOWN & SYNC OFF", "Stops background sync & heating", false, Color.parseColor("#1D4ED8"), activeTheme.secondary) {
             val res = GamingEngine.batteryCooldown(this, selectedMode)
             refreshStatus(); log(res)
         })
 
-        // 3 HEAVY PRO OPTIONS
-        actionCard.addView(boostButton("PRO: 120Hz EXTREME REFRESH LOCK", "Locks peak 120Hz via Shizuku/Root/Display API", true, colCrimson, colPurple) {
+        // 5 HIGH-VALUE PRO SMOOTHNESS MODULES
+        actionCard.addView(boostButton("PRO: 120Hz EXTREME FPS LOCK", "Locks peak refresh rate via Shizuku/Root/Display", true, activeTheme.primary, activeTheme.secondary) {
             val wRes = GamingEngine.lockWindowRefreshRate(this, 120f)
             val sRes = GamingEngine.runPrivileged("settings put system min_refresh_rate 120; settings put system peak_refresh_rate 120", selectedMode)
             refreshStatus(); log("$wRes | $sRes")
         })
-        actionCard.addView(boostButton("PRO: THERMAL BYPASS & GAME MODE", "Prevents FPS drop when phone heats up", true, colCrimson, colBlue) {
-            val saved = prefs.getStringSet("saved_games", emptySet()).orEmpty().toMutableSet()
-            if (saved.isEmpty()) {
-                listOf("com.dts.freefireth", "com.dts.freefiremax", "com.pubg.imobile", "com.tencent.ig").forEach { pkg ->
-                    if (packageManager.getLaunchIntentForPackage(pkg) != null) saved.add(pkg)
-                }
-            }
-            val cmds = mutableListOf("cmd thermalservice override-status 0")
-            for (pkg in saved) {
-                cmds.add("cmd game mode performance $pkg")
-            }
+        actionCard.addView(boostButton("PRO: ULTRA SMOOTHNESS & FIXED CPU", "Locks sustained CPU clock & Game Performance Mode", true, activeTheme.primary, Color.parseColor("#1E3A8A")) {
+            val games = getTargetGamePackages()
+            val cmds = mutableListOf("cmd power set-fixed-performance-mode-enabled true", "cmd thermalservice override-status 0")
+            for (pkg in games) cmds.add("cmd game mode performance $pkg")
             val res = GamingEngine.runPrivileged(cmds.joinToString("; "), selectedMode)
-            val info = if (saved.isEmpty()) "Thermal Override ON (Add games in Game Space for Game Mode)" else "${saved.size} game(s) set to Performance"
-            log("$info | $res")
+            log("Ultra Smoothness Engaged (${games.size} games) | $res")
         })
-        actionCard.addView(boostButton("PRO: DEEP BLOAT FREEZER & GPU BOOST", "Forces hardware GPU priority for games", true, colCrimson, colPurple) {
-            val res = GamingEngine.runPrivileged("setprop debug.egl.hw 1; setprop debug.sf.hw 1", selectedMode)
-            log("Deep GPU Priority Applied: $res")
+        actionCard.addView(boostButton("PRO: ART GAME COMPILER (ZERO STUTTER)", "Compiles Free Fire/BGMI shaders for butter FPS", true, activeTheme.primary, activeTheme.secondary) {
+            val games = getTargetGamePackages()
+            if (games.isEmpty()) {
+                log("Pehle MY GAME SPACE mein apna game add karein!")
+            } else {
+                log("Compiling ${games.size} game(s) for zero-stutter FPS...")
+                Thread {
+                    val cmds = games.map { "cmd package compile -m speed-profile -f $it" }
+                    val res = GamingEngine.runPrivileged(cmds.joinToString("; "), selectedMode)
+                    runOnUiThread { log("Game Compiler Done! Smoothness Boosted | $res") }
+                }.start()
+            }
+        })
+        actionCard.addView(boostButton("PRO: PRO AIM CROSSHAIR OVERLAY (⊕)", "Center-screen tactical reticle for hip-fire aim", true, activeTheme.primary, Color.parseColor("#1E3A8A")) {
+            val res = GamingEngine.toggleProCrosshair(this)
+            if (res == "NEED_OVERLAY_PERM") {
+                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+                toast("Display over other apps permission allow karein")
+            } else log(res)
+        })
+        actionCard.addView(boostButton("PRO: HYPER TOUCH & GPU TURBO (7/7)", "Max touch sensitivity + 0.25x ultra-fast response", true, activeTheme.primary, activeTheme.secondary) {
+            log(GamingEngine.applyHyperTouchAndGpu(selectedMode))
         })
         boostCol.addView(actionCard)
 
         consoleLog = TextView(this).apply {
-            text = "> ROG HUB Ready. Add games or run boost."; textSize = 13f; typeface = Typeface.MONOSPACE; setTextColor(colCyan)
-            background = glassCard(Color.argb(175, 8, 8, 16), 90, 14f); setPadding(dp(12), dp(12), dp(12), dp(12))
+            text = "> ROG HUB v4.0 Ready."; textSize = 13f; typeface = Typeface.MONOSPACE; setTextColor(activeTheme.accent)
+            background = styledCard(Color.argb(185, 8, 8, 16), 90, 14f); setPadding(dp(12), dp(12), dp(12), dp(12))
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
         }
         boostCol.addView(consoleLog)
         pageBoost.addView(boostCol); mainCol.addView(pageBoost)
 
-        // TAB 2: PRO ₹150 + VIP GIFT CODE REDEEM
+        // TAB 2: PRO ₹150 + DEVICE-BOUND VIP CODE REDEEM
         pagePro = ScrollView(this).apply { visibility = View.GONE; layoutParams = LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(10) } }
         val proCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
-        // Gift Code Redeem Card
-        val giftCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; background = glassCard(Color.argb(165, 18, 14, 36), 110, 20f); setPadding(dp(14), dp(14), dp(14), dp(14))
+        val devCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; background = styledCard(activeTheme.cardTint, 110, 20f); setPadding(dp(14), dp(14), dp(14), dp(14))
         }
-        giftCard.addView(TextView(this).apply { text = "REDEEM VIP GIFT CODE"; textSize = 17f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colCyan) })
-        giftCard.addView(TextView(this).apply {
-            text = "Agar Admin ne aapko VIP Gift Token diya hai, toh neeche daal kar 30 din ke liye VIP PRO unlock karein:"; textSize = 13f; setTextColor(colSilver); setPadding(0, dp(4), 0, dp(8))
+        devCard.addView(TextView(this).apply { text = "DEVICE HARDWARE LICENSE BINDING"; textSize = 15f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colEmerald) })
+        deviceInfoText = TextView(this).apply { textSize = 13f; setTextColor(colWhite); setPadding(0, dp(6), 0, dp(8)) }
+        devCard.addView(deviceInfoText)
+        val devBtnRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        devBtnRow.addView(TextView(this).apply {
+            text = "COPY DEVICE ID"; textSize = 12f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(colWhite)
+            background = styledCard(Color.argb(175, 24, 24, 48), 100, 10f); setPadding(dp(12), dp(10), dp(12), dp(10))
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+            setOnClickListener {
+                val id = LicenseManager.getDeviceId(this@MainActivity)
+                (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("DeviceID", id))
+                toast("Device ID Copied: $id")
+            }
         })
+        devBtnRow.addView(TextView(this).apply {
+            text = "RESTORE LICENSE"; textSize = 12f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(colWhite)
+            background = gradPill(colEmerald, activeTheme.secondary, 10f); setPadding(dp(12), dp(10), dp(12), dp(10))
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(8) }
+            setOnClickListener {
+                toast("Checking Cloud & Device Backup...")
+                LicenseManager.syncAndRestore(this@MainActivity) { msg ->
+                    runOnUiThread { refreshStatus(); toast(msg ?: "Sync complete") }
+                }
+            }
+        })
+        devCard.addView(devBtnRow)
+        proCol.addView(devCard)
+
+        val giftCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; background = styledCard(activeTheme.cardTint, 110, 20f)
+            setPadding(dp(14), dp(14), dp(14), dp(14)); layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
+        }
+        giftCard.addView(TextView(this).apply { text = "REDEEM 1-DEVICE VIP CODE (30 DAYS)"; textSize = 16f; typeface = Typeface.DEFAULT_BOLD; setTextColor(activeTheme.accent) })
         redeemInput = EditText(this).apply {
             hint = "Enter Code (e.g. ROG-VIP-XXXX-YYYY)"; setHintTextColor(colSilver); setTextColor(colWhite); textSize = 15f
-            background = glassCard(Color.argb(180, 8, 10, 20), 95, 12f); setPadding(dp(12), dp(11), dp(12), dp(11))
+            background = styledCard(Color.argb(180, 8, 10, 20), 95, 12f); setPadding(dp(12), dp(11), dp(12), dp(11))
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
         }
         giftCard.addView(redeemInput)
         giftCard.addView(Button(this).apply {
-            text = "REDEEM VIP PRO TOKEN"; textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colWhite)
-            background = gradPill(colPurple, colBlue, 12f); layoutParams = LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(9) }
+            text = "ACTIVATE VIP ON THIS DEVICE"; textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colWhite)
+            background = gradPill(activeTheme.secondary, activeTheme.primary, 12f); layoutParams = LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(9) }
             setOnClickListener { redeemGiftToken() }
         })
+        redeemStatusText = TextView(this).apply {
+            text = "1 Code = Sirf 1 Phone par chalega • 30 din baad expire hoga • Reinstall par bhi restore ho jaayega."
+            textSize = 12f; setTextColor(colSilver); setPadding(0, dp(8), 0, dp(2))
+        }
+        giftCard.addView(redeemStatusText)
         proCol.addView(giftCard)
 
-        // UPI ₹150 Subscription Card
         val proCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; background = glassCard(Color.argb(160, 22, 12, 28), 110, 20f)
+            orientation = LinearLayout.VERTICAL; background = styledCard(activeTheme.cardTint, 110, 20f)
             setPadding(dp(14), dp(14), dp(14), dp(14)); layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
         }
-        proCard.addView(TextView(this).apply { text = "BUY VIP PRO • ₹150 / MONTH"; textSize = 18f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colCrimson) })
+        proCard.addView(TextView(this).apply { text = "BUY VIP PRO • ₹150 / MONTH"; textSize = 18f; typeface = Typeface.DEFAULT_BOLD; setTextColor(activeTheme.primary) })
         proCard.addView(TextView(this).apply {
-            text = "• 120Hz Extreme Refresh Rate Lock\n• Thermal Throttling Bypass & Game Mode\n• Deep Bloat Freezer & GPU Priority\n• 30 Days Instant Activation via UPI Screenshot"
+            text = "• 120Hz Extreme FPS Lock\n• Ultra Smoothness & Fixed CPU Clock\n• ART Zero-Stutter Game Compiler\n• Pro Aim Crosshair Overlay (⊕)\n• Hyper Touch Response & GPU Turbo"
             textSize = 14f; setTextColor(colWhite); setPadding(0, dp(8), 0, dp(10))
         })
         upiDisplayText = TextView(this).apply {
-            textSize = 15f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colCyan)
-            background = glassCard(Color.argb(175, 8, 10, 20), 90, 12f); setPadding(dp(12), dp(11), dp(12), dp(11))
+            textSize = 15f; typeface = Typeface.DEFAULT_BOLD; setTextColor(activeTheme.accent)
+            background = styledCard(Color.argb(175, 8, 10, 20), 90, 12f); setPadding(dp(12), dp(11), dp(12), dp(11))
         }
         proCard.addView(upiDisplayText)
 
         val payBtnRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) } }
         payBtnRow.addView(TextView(this).apply {
             text = "PAY ₹150 VIA UPI"; textSize = 14f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(colWhite)
-            background = gradPill(colCrimson, colPurple, 12f); setPadding(0, dp(13), 0, dp(13))
+            background = gradPill(activeTheme.primary, activeTheme.secondary, 12f); setPadding(0, dp(13), 0, dp(13))
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
             setOnClickListener { launchUpiPayment() }
         })
         payBtnRow.addView(TextView(this).apply {
             text = "COPY UPI"; textSize = 14f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(colWhite)
-            background = glassCard(Color.argb(170, 24, 24, 48), 100, 12f); setPadding(dp(15), dp(13), dp(15), dp(13))
+            background = styledCard(Color.argb(170, 24, 24, 48), 100, 12f); setPadding(dp(15), dp(13), dp(15), dp(13))
             layoutParams = LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8) }
             setOnClickListener {
                 val u = getAdminUpi()
@@ -357,19 +408,16 @@ class MainActivity : Activity() {
         })
         proCard.addView(payBtnRow)
 
-        proCard.addView(TextView(this).apply {
-            text = "ENTER 12-DIGIT UTR & UPLOAD SCREENSHOT:"; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colAmber)
-            setPadding(0, dp(14), 0, dp(6))
-        })
         utrInput = EditText(this).apply {
-            hint = "12-digit UPI Ref / UTR Number"; setHintTextColor(colSilver); setTextColor(colWhite); textSize = 15f
+            hint = "Enter 12-digit UPI Ref / UTR Number"; setHintTextColor(colSilver); setTextColor(colWhite); textSize = 15f
             inputType = InputType.TYPE_CLASS_NUMBER
-            background = glassCard(Color.argb(175, 8, 10, 20), 90, 12f); setPadding(dp(12), dp(11), dp(12), dp(11))
+            background = styledCard(Color.argb(175, 8, 10, 20), 90, 12f); setPadding(dp(12), dp(11), dp(12), dp(11))
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
         }
         proCard.addView(utrInput)
         proCard.addView(Button(this).apply {
             text = "UPLOAD SCREENSHOT & VERIFY"; textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colWhite)
-            background = gradPill(colBlue, colPurple, 12f); layoutParams = LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(10) }
+            background = gradPill(activeTheme.secondary, activeTheme.primary, 12f); layoutParams = LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(10) }
             setOnClickListener {
                 startActivityForResult(Intent.createChooser(Intent(Intent.ACTION_GET_CONTENT).apply { type = "image/*" }, "Select UPI Screenshot"), PICK_PROOF_CODE)
             }
@@ -381,26 +429,94 @@ class MainActivity : Activity() {
         proCard.addView(verifyStatusText)
         proCol.addView(proCard); pagePro.addView(proCol); mainCol.addView(pagePro)
 
-        // TAB 3: ULTRA ADMIN PANEL (ONLY FOR YOU - PASSWORD: RIYAL)
+        // TAB 3: ULTRA ADMIN PANEL (OWNER ONLY - PASSWORD: RIYAL)
         pageAdmin = ScrollView(this).apply { visibility = View.GONE; layoutParams = LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(10) } }
         val admCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val admCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; background = glassCard(Color.argb(170, 26, 10, 24), 120, 20f); setPadding(dp(14), dp(14), dp(14), dp(14))
+            orientation = LinearLayout.VERTICAL; background = styledCard(activeTheme.cardTint, 120, 20f); setPadding(dp(14), dp(14), dp(14), dp(14))
         }
-        admCard.addView(TextView(this).apply { text = "ADMIN ULTRA PANEL [OWNER ONLY]"; textSize = 17f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colCrimson) })
+        admCard.addView(TextView(this).apply { text = "ADMIN ULTRA PANEL [OWNER ONLY]"; textSize = 17f; typeface = Typeface.DEFAULT_BOLD; setTextColor(activeTheme.primary) })
 
-        // VIP Gift Code Generator
-        admCard.addView(TextView(this).apply { text = "1. GENERATE VIP GIFT TOKEN (30 DAYS PRO):"; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colEmerald); setPadding(0, dp(12), 0, dp(6)) })
+        // ADMIN THEME, UI & COLOR STUDIO (ALL USERS vs ADMIN ONLY)
+        admCard.addView(TextView(this).apply { text = "1. THEME, UI STYLE & COLOR STUDIO:"; textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setTextColor(activeTheme.accent); setPadding(0, dp(12), 0, dp(4)) })
+        adminThemePreviewText = TextView(this).apply {
+            text = "Selected: ${activeTheme.label} • UI: $activeUiStyle"
+            textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colWhite); setPadding(0, 0, 0, dp(6))
+        }
+        admCard.addView(adminThemePreviewText)
+
+        // Color Palette Buttons
+        val colorRow1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val colorRow2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) } }
+        ThemeManager.THEMES.forEachIndexed { idx, th ->
+            val btn = TextView(this).apply {
+                text = th.id; textSize = 11f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(colWhite)
+                background = gradPill(th.primary, th.secondary, 10f); setPadding(dp(6), dp(10), dp(6), dp(10))
+                layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { if (idx != 0 && idx != 3) leftMargin = dp(5) }
+                setOnClickListener {
+                    selectedAdminThemeId = th.id
+                    adminThemePreviewText.text = "Selected: ${th.label} • UI: $selectedAdminUiStyle"
+                }
+            }
+            if (idx < 3) colorRow1.addView(btn) else colorRow2.addView(btn)
+        }
+        admCard.addView(colorRow1); admCard.addView(colorRow2)
+
+        // UI Layout Style Buttons
+        val uiRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) } }
+        for (styleName in ThemeManager.UI_STYLES) {
+            uiRow.addView(TextView(this).apply {
+                text = "UI: $styleName"; textSize = 11f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(colWhite)
+                background = styledCard(Color.argb(185, 20, 20, 38), 100, 10f); setPadding(dp(4), dp(10), dp(4), dp(10))
+                layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(4) }
+                setOnClickListener {
+                    selectedAdminUiStyle = styleName
+                    adminThemePreviewText.text = "Selected: $selectedAdminThemeId • UI: $selectedAdminUiStyle"
+                }
+            })
+        }
+        admCard.addView(uiRow)
+
+        // Scope Toggle: ADMIN ONLY vs ALL USERS
+        val scopeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) } }
+        scopeRow.addView(TextView(this).apply {
+            text = "ADMIN ONLY\n(MY PHONE)"; textSize = 12f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(colWhite)
+            background = gradPill(activeTheme.secondary, Color.parseColor("#1E3A8A"), 12f); setPadding(dp(6), dp(10), dp(6), dp(10))
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+            setOnClickListener {
+                ThemeManager.applyAdminOnly(this@MainActivity, selectedAdminThemeId, selectedAdminUiStyle)
+                toast("Applied to ADMIN PHONE ONLY!")
+                recreate()
+            }
+        })
+        scopeRow.addView(TextView(this).apply {
+            text = "ALL USERS\n(GLOBAL PUSH)"; textSize = 12f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(colWhite)
+            background = gradPill(activeTheme.primary, activeTheme.secondary, 12f); setPadding(dp(6), dp(10), dp(6), dp(10))
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(6) }
+            setOnClickListener {
+                toast("Pushing Theme & UI to ALL USERS...")
+                ThemeManager.applyAllUsers(this@MainActivity, selectedAdminThemeId, selectedAdminUiStyle) { ok ->
+                    runOnUiThread {
+                        toast(if (ok) "Theme & UI Live for ALL USERS!" else "Saved locally (Net slow)")
+                        recreate()
+                    }
+                }
+            }
+        })
+        admCard.addView(scopeRow)
+
+        // 2. VIP Gift Code Generator
+        admCard.addView(TextView(this).apply { text = "2. GENERATE 1-DEVICE VIP CODE (30 DAYS):"; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colEmerald); setPadding(0, dp(14), 0, dp(6)) })
         generatedCodeText = TextView(this).apply {
-            text = prefs.getString("last_gift_code", "Tap Generate to create VIP token")
-            textSize = 16f; typeface = Typeface.MONOSPACE; setTextColor(colCyan)
-            background = glassCard(Color.argb(185, 8, 10, 20), 100, 12f); setPadding(dp(12), dp(11), dp(12), dp(11))
+            text = prefs.getString("last_gift_code", "Tap Generate to create 1-device VIP token")
+            textSize = 16f; typeface = Typeface.MONOSPACE; setTextColor(activeTheme.accent)
+            background = styledCard(Color.argb(185, 8, 10, 20), 100, 12f); setPadding(dp(12), dp(11), dp(12), dp(11))
         }
         admCard.addView(generatedCodeText)
         val genRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) } }
         genRow.addView(TextView(this).apply {
-            text = "GENERATE VIP CODE"; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(colWhite)
-            background = gradPill(colEmerald, colBlue, 12f); setPadding(0, dp(12), 0, dp(12))
+            text = "GENERATE 1-DEVICE CODE"; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(colWhite)
+            background = gradPill(colEmerald, activeTheme.secondary, 12f); setPadding(0, dp(12), 0, dp(12))
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
             setOnClickListener {
                 val code = GamingEngine.generateVipCode()
@@ -412,7 +528,7 @@ class MainActivity : Activity() {
         })
         genRow.addView(TextView(this).apply {
             text = "COPY"; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(colWhite)
-            background = glassCard(Color.argb(170, 24, 24, 48), 100, 12f); setPadding(dp(15), dp(12), dp(15), dp(12))
+            background = styledCard(Color.argb(170, 24, 24, 48), 100, 12f); setPadding(dp(15), dp(12), dp(15), dp(12))
             layoutParams = LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8) }
             setOnClickListener {
                 val c = generatedCodeText.text.toString()
@@ -422,19 +538,39 @@ class MainActivity : Activity() {
         })
         admCard.addView(genRow)
 
-        // Custom UPI ID Setter
-        admCard.addView(TextView(this).apply { text = "2. SET YOUR UPI ID FOR ₹150/MO PAYMENTS:"; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colCyan); setPadding(0, dp(14), 0, dp(6)) })
+        // 3. License Inspector
+        admCard.addView(TextView(this).apply { text = "3. CHECK DEVICE ID OR CODE STATUS:"; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colAmber); setPadding(0, dp(14), 0, dp(6)) })
+        inspectInput = EditText(this).apply {
+            hint = "Paste Device ID or ROG-VIP-... code"; setHintTextColor(colSilver); setTextColor(colWhite); textSize = 14f
+            background = styledCard(Color.argb(180, 8, 10, 20), 95, 12f); setPadding(dp(12), dp(10), dp(12), dp(10))
+        }
+        admCard.addView(inspectInput)
+        admCard.addView(Button(this).apply {
+            text = "INSPECT CLOUD LICENSE"; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colWhite)
+            background = gradPill(activeTheme.secondary, activeTheme.primary, 12f); layoutParams = LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(8) }
+            setOnClickListener {
+                inspectResultText.text = "Checking Cloud Ledger..."
+                LicenseManager.inspectLicense(inspectInput.text.toString()) { info -> runOnUiThread { inspectResultText.text = info } }
+            }
+        })
+        inspectResultText = TextView(this).apply {
+            text = "Kisi bhi user ka Device ID ya VIP code daal kar check karein."; textSize = 12f; setTextColor(colSilver); setPadding(0, dp(6), 0, dp(4))
+        }
+        admCard.addView(inspectResultText)
+
+        // 4. UPI ID & Master Override
+        admCard.addView(TextView(this).apply { text = "4. SET YOUR UPI ID FOR ₹150/MO PAYMENTS:"; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(activeTheme.accent); setPadding(0, dp(14), 0, dp(6)) })
         adminUpiInput = EditText(this).apply {
             hint = "Enter your UPI ID (e.g. name@oksbi)"; setHintTextColor(colSilver); setTextColor(colWhite); textSize = 15f
-            setText(getAdminUpi()); background = glassCard(Color.argb(180, 8, 10, 20), 95, 12f); setPadding(dp(12), dp(11), dp(12), dp(11))
+            setText(getAdminUpi()); background = styledCard(Color.argb(180, 8, 10, 20), 95, 12f); setPadding(dp(12), dp(11), dp(12), dp(11))
         }
         admCard.addView(adminUpiInput)
         admCard.addView(Button(this).apply {
             text = "SAVE MY UPI ID"; textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colWhite)
-            background = gradPill(colCrimson, colPurple, 12f); layoutParams = LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(8) }
+            background = gradPill(activeTheme.primary, activeTheme.secondary, 12f); layoutParams = LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(8) }
             setOnClickListener {
                 val u = adminUpiInput.text.toString().trim()
-                if (!u.contains("@")) { toast("Valid UPI ID daalein (jismein @ ho)"); return@setOnClickListener }
+                if (!u.contains("@")) { toast("Valid UPI ID daalein"); return@setOnClickListener }
                 prefs.edit().putString("admin_upi", u).apply(); refreshStatus(); toast("UPI ID Saved: $u")
             }
         })
@@ -446,24 +582,15 @@ class MainActivity : Activity() {
         }
         admCard.addView(swMaster)
 
-        admCard.addView(Button(this).apply {
-            text = "FORCE VULKAN GPU PIPELINE + SPEED COMPILE"; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colWhite)
-            background = gradPill(colPurple, colBlue, 12f); layoutParams = LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(6) }
-            setOnClickListener {
-                val r = GamingEngine.runPrivileged("setprop debug.hwui.renderer skiavk; cmd thermalservice override-status 0", selectedMode)
-                toast("Ultra Vulkan Override Sent"); log("ULTRA: $r")
-            }
-        })
-
         adminShellInput = EditText(this).apply {
             hint = "Custom Root/Shizuku Command"; setHintTextColor(colSilver); setTextColor(colWhite); textSize = 14f
-            background = glassCard(Color.argb(180, 8, 10, 20), 95, 12f); setPadding(dp(12), dp(11), dp(12), dp(11))
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
+            background = styledCard(Color.argb(180, 8, 10, 20), 95, 12f); setPadding(dp(12), dp(11), dp(12), dp(11))
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
         }
         admCard.addView(adminShellInput)
         admCard.addView(Button(this).apply {
             text = "EXECUTE ULTRA SHELL COMMAND"; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colWhite)
-            background = gradPill(colCrimson, colBlue, 12f); layoutParams = LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(8) }
+            background = gradPill(activeTheme.primary, Color.parseColor("#1E3A8A"), 12f); layoutParams = LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(8) }
             setOnClickListener {
                 val c = adminShellInput.text.toString().trim()
                 if (c.isNotEmpty()) { val out = GamingEngine.runPrivileged(c, selectedMode); showTab("boost"); log(out) }
@@ -473,7 +600,24 @@ class MainActivity : Activity() {
 
         root.addView(mainCol); setContentView(root)
         renderSavedGames(); showTab("boost"); refreshStatus()
+
         UpdateManager.checkForUpdates(this, silent = true)
+        LicenseManager.syncAndRestore(this) { msg ->
+            runOnUiThread { refreshStatus(); if (!msg.isNullOrEmpty()) toast(msg) }
+        }
+        ThemeManager.syncGlobalTheme(this) {
+            runOnUiThread { recreate() }
+        }
+    }
+
+    private fun getTargetGamePackages(): Set<String> {
+        val saved = prefs.getStringSet("saved_games", emptySet()).orEmpty().toMutableSet()
+        if (saved.isEmpty()) {
+            listOf("com.dts.freefireth", "com.dts.freefiremax", "com.pubg.imobile", "com.tencent.ig").forEach { pkg ->
+                if (packageManager.getLaunchIntentForPackage(pkg) != null) saved.add(pkg)
+            }
+        }
+        return saved
     }
 
     private fun openAddGameDialog() {
@@ -525,20 +669,18 @@ class MainActivity : Activity() {
 
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                background = glassCard(Color.argb(170, 22, 18, 42), 95, 14f); setPadding(dp(12), dp(10), dp(12), dp(10))
+                background = styledCard(Color.argb(175, 22, 18, 42), 95, 14f); setPadding(dp(12), dp(10), dp(12), dp(10))
                 layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
             }
-            row.addView(ImageView(this).apply {
-                setImageDrawable(icon); layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
-            })
+            row.addView(ImageView(this).apply { setImageDrawable(icon); layoutParams = LinearLayout.LayoutParams(dp(42), dp(42)) })
             row.addView(TextView(this).apply {
                 text = label; textSize = 15f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colWhite)
                 maxLines = 1; ellipsize = TextUtils.TruncateAt.END
                 layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(10); rightMargin = dp(8) }
             })
             row.addView(TextView(this).apply {
-                text = "✕"; textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colCrimson)
-                background = glassCard(Color.argb(175, 12, 12, 24), 90, 10f); setPadding(dp(10), dp(8), dp(10), dp(8))
+                text = "✕"; textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setTextColor(activeTheme.primary)
+                background = styledCard(Color.argb(175, 12, 12, 24), 90, 10f); setPadding(dp(10), dp(8), dp(10), dp(8))
                 setOnClickListener {
                     val cur = prefs.getStringSet("saved_games", emptySet())?.toMutableSet() ?: mutableSetOf()
                     cur.remove(pkg); prefs.edit().putStringSet("saved_games", cur).apply(); renderSavedGames()
@@ -546,12 +688,18 @@ class MainActivity : Activity() {
             })
             row.addView(TextView(this).apply {
                 text = "LAUNCH ▶"; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colWhite)
-                background = gradPill(colCrimson, colPurple, 10f); setPadding(dp(12), dp(9), dp(12), dp(9))
+                background = gradPill(activeTheme.primary, activeTheme.secondary, 10f); setPadding(dp(12), dp(9), dp(12), dp(9))
                 layoutParams = LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(6) }
                 setOnClickListener {
                     GamingEngine.boostRamStandard(this@MainActivity)
-                    GamingEngine.runPrivileged("pm trim-caches 512M", selectedMode)
-                    toast("Turbo Boost Applied! Launching $label...")
+                    if (hasProAccess()) {
+                        GamingEngine.lockWindowRefreshRate(this@MainActivity, 120f)
+                        GamingEngine.runPrivileged("pm trim-caches 512M; cmd power set-fixed-performance-mode-enabled true; cmd game mode performance $pkg", selectedMode)
+                        toast("ULTRA SMOOTHNESS ENGAGED • Launching $label...")
+                    } else {
+                        GamingEngine.runPrivileged("pm trim-caches 512M", selectedMode)
+                        toast("Turbo Boost Applied! Launching $label...")
+                    }
                     val launch = pm.getLaunchIntentForPackage(pkg)
                     if (launch != null) startActivity(launch)
                 }
@@ -563,22 +711,14 @@ class MainActivity : Activity() {
     private fun redeemGiftToken() {
         val code = redeemInput.text.toString().trim().uppercase()
         if (code.isEmpty()) { toast("Gift code daalein"); return }
-        val used = prefs.getStringSet("redeemed_gift_codes", emptySet()) ?: emptySet()
-        if (code in used) {
-            toast("Yeh gift code is phone par pehle redeem ho chuka hai!")
-            return
-        }
-        if (GamingEngine.verifyVipCode(code)) {
-            val thirtyDays = 30L * 24L * 60L * 60L * 1000L
-            prefs.edit()
-                .putLong("pro_expiry", System.currentTimeMillis() + thirtyDays)
-                .putStringSet("redeemed_gift_codes", used + code)
-                .apply()
-            redeemInput.setText("")
-            refreshStatus()
-            toast("VIP PRO UNLOCKED FOR 30 DAYS!")
-        } else {
-            toast("Invalid VIP Gift Code! Sahi token check karein.")
+        redeemStatusText.text = "Verifying code & binding to ${LicenseManager.getDeviceName()}..."
+        redeemStatusText.setTextColor(activeTheme.accent)
+        LicenseManager.redeemCodeForDevice(this, code) { ok, msg ->
+            runOnUiThread {
+                redeemStatusText.text = msg
+                redeemStatusText.setTextColor(if (ok) colEmerald else activeTheme.primary)
+                if (ok) { redeemInput.setText(""); refreshStatus() }
+            }
         }
     }
 
@@ -586,15 +726,22 @@ class MainActivity : Activity() {
 
     private fun hasProAccess(): Boolean {
         if (prefs.getBoolean("admin_master", false)) return true
-        return System.currentTimeMillis() < prefs.getLong("pro_expiry", 0L)
+        return LicenseManager.getRemainingDays(this) > 0
     }
 
     private fun refreshStatus() {
         val m = GamingEngine.detectBestMode(selectedMode)
-        modeStatusText.text = "ENGINE: ${m.name} • READY"
-        val pro = hasProAccess()
-        tierBadge.text = if (prefs.getBoolean("admin_master", false)) "ULTRA" else if (pro) "VIP PRO" else "FREE"
-        tierBadge.background = if (pro) gradPill(colCrimson, colPurple, 12f) else glassCard(Color.argb(165, 24, 24, 48), 90, 12f)
+        val devId = LicenseManager.getDeviceId(this)
+        val devName = LicenseManager.getDeviceName()
+        modeStatusText.text = "ENGINE: ${m.name} • ID: ${devId.take(8)}"
+
+        val days = LicenseManager.getRemainingDays(this)
+        val isMaster = prefs.getBoolean("admin_master", false)
+        tierBadge.text = if (isMaster) "ULTRA" else if (days > 0) "VIP ${days}D" else "FREE"
+        tierBadge.background = if (isMaster || days > 0) gradPill(activeTheme.primary, activeTheme.secondary, 12f) else styledCard(Color.argb(165, 24, 24, 48), 90, 12f)
+
+        val statusLine = if (isMaster) "ADMIN ULTRA (UNLIMITED)" else if (days > 0) "VIP PRO ACTIVE • $days Days Left" else "FREE TIER (Not Subscribed)"
+        deviceInfoText.text = "Phone: $devName\nDevice ID: $devId\nStatus: $statusLine"
         upiDisplayText.text = "UPI ID: ${getAdminUpi()}  •  ₹150/Mo"
 
         val t = GamingEngine.getTelemetry(this)
@@ -623,18 +770,18 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == PICK_PROOF_CODE && resultCode == RESULT_OK) {
             val uri = data?.data ?: return
+            val utr = utrInput.text.toString().trim()
             verifyStatusText.text = "Scanning screenshot EXIF, ELA pixels & UTR..."
-            verifyStatusText.setTextColor(colCyan)
+            verifyStatusText.setTextColor(activeTheme.accent)
             Thread {
-                val res = PaymentVerifier.verifyScreenshot(this, uri, utrInput.text.toString())
+                val res = PaymentVerifier.verifyScreenshot(this, uri, utr)
                 runOnUiThread {
                     verifyStatusText.text = "${res.title}\n${res.report}"
-                    verifyStatusText.setTextColor(if (res.isAuthentic) colEmerald else colCrimson)
+                    verifyStatusText.setTextColor(if (res.isAuthentic) colEmerald else activeTheme.primary)
                     if (res.isAuthentic) {
-                        val thirtyDays = 30L * 24L * 60L * 60L * 1000L
-                        prefs.edit().putLong("pro_expiry", System.currentTimeMillis() + thirtyDays).apply()
-                        refreshStatus()
-                        toast("VIP PRO UNLOCKED FOR 30 DAYS!")
+                        LicenseManager.activatePaidProForDevice(this, utr) {
+                            runOnUiThread { refreshStatus(); toast("VIP PRO LOCKED TO YOUR DEVICE FOR 30 DAYS!") }
+                        }
                     }
                 }
             }.start()
@@ -656,18 +803,29 @@ class MainActivity : Activity() {
         pageAdmin.visibility = if (tab == "admin") View.VISIBLE else View.GONE
         listOf(navBoostBtn to "boost", navProBtn to "pro", navAdminBtn to "admin").forEach { (tv, k) ->
             val act = tab == k
-            tv.background = if (act) gradPill(colCrimson, colPurple, 14f) else glassCard(Color.argb(145, 16, 16, 32), 80, 14f)
+            tv.background = if (act) gradPill(activeTheme.primary, activeTheme.secondary, 14f) else styledCard(Color.argb(150, 16, 16, 32), 85, 14f)
             tv.setTextColor(if (act) colWhite else colSilver)
         }
     }
 
     private fun log(msg: String) { consoleLog.text = "> $msg" }
 
-    private fun glassCard(tint: Int, borderAlpha: Int, radiusDp: Float): LayerDrawable {
-        val d = resources.displayMetrics.density; val r = radiusDp * d
-        val base = GradientDrawable().apply { setColor(tint); cornerRadius = r }
-        val sheen = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.argb(48, 255, 255, 255), Color.argb(8, 255, 255, 255), Color.argb(32, 255, 30, 66))).apply {
-            cornerRadius = r; setStroke((1.2f * d).toInt(), Color.argb(borderAlpha, 255, 255, 255))
+    private fun effectiveRadius(radiusDp: Float): Float {
+        val d = resources.displayMetrics.density
+        return when (activeUiStyle) {
+            "SHARP" -> 4f * d
+            else -> radiusDp * d
+        }
+    }
+
+    private fun styledCard(tint: Int, borderAlpha: Int, radiusDp: Float): LayerDrawable {
+        val d = resources.displayMetrics.density
+        val r = effectiveRadius(radiusDp)
+        val fill = if (activeUiStyle == "OLED") Color.BLACK else tint
+        val strokeColor = if (activeUiStyle == "SHARP" || activeUiStyle == "OLED") activeTheme.primary else Color.argb(borderAlpha, 255, 255, 255)
+        val base = GradientDrawable().apply { setColor(fill); cornerRadius = r }
+        val sheen = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.argb(42, 255, 255, 255), Color.argb(6, 255, 255, 255), Color.argb(32, Color.red(activeTheme.primary), Color.green(activeTheme.primary), Color.blue(activeTheme.primary)))).apply {
+            cornerRadius = r; setStroke((1.3f * d).toInt(), strokeColor)
         }
         return LayerDrawable(arrayOf(base, sheen))
     }
@@ -675,7 +833,7 @@ class MainActivity : Activity() {
     private fun gradPill(c1: Int, c2: Int, radiusDp: Float): GradientDrawable {
         val d = resources.displayMetrics.density
         return GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(c1, c2)).apply {
-            cornerRadius = radiusDp * d; setStroke((1f * d).toInt(), Color.argb(115, 255, 255, 255))
+            cornerRadius = effectiveRadius(radiusDp); setStroke((1f * d).toInt(), Color.argb(120, 255, 255, 255))
         }
     }
 
