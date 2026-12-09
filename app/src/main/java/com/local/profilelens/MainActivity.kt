@@ -1,131 +1,4 @@
-import os
-
-files = {}
-
-files["settings.gradle.kts"] = """pluginManagement {
-    repositories {
-        google()
-        mavenCentral()
-        gradlePluginPortal()
-    }
-}
-dependencyResolutionManagement {
-    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-    repositories {
-        google()
-        mavenCentral()
-    }
-}
-rootProject.name = "ProfileLens"
-include(":app")
-"""
-
-files["build.gradle.kts"] = """plugins {
-    id("com.android.application") version "8.5.0" apply false
-    id("org.jetbrains.kotlin.android") version "1.9.24" apply false
-}
-"""
-
-files["gradle.properties"] = """org.gradle.jvmargs=-Xmx1536m -Dfile.encoding=UTF-8
-android.useAndroidX=false
-kotlin.code.style=official
-"""
-
-files["app/build.gradle.kts"] = """plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
-}
-
-android {
-    namespace = "com.local.profilelens"
-    compileSdk = 34
-
-    defaultConfig {
-        applicationId = "com.local.profilelens"
-        minSdk = 26
-        targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
-    }
-
-    buildTypes {
-        release {
-            isMinifyEnabled = false
-        }
-    }
-
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-}
-
-dependencies {
-    implementation("org.jetbrains.kotlin:kotlin-stdlib:1.9.24")
-}
-"""
-
-files["app/src/main/AndroidManifest.xml"] = """<?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-
-    <application
-        android:allowBackup="true"
-        android:label="ProfileLens"
-        android:usesCleartextTraffic="true"
-        android:theme="@android:style/Theme.Material.NoActionBar">
-        <activity
-            android:name=".MainActivity"
-            android:exported="true"
-            android:screenOrientation="portrait"
-            android:windowSoftInputMode="adjustResize">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="image/*" />
-            </intent-filter>
-        </activity>
-    </application>
-</manifest>
-"""
-
-files[".github/workflows/build.yml"] = """name: Build ProfileLens APK
-on:
-  push:
-    branches: [ main ]
-  workflow_dispatch:
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          java-version: '17'
-          distribution: 'temurin'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.7'
-      - name: Build Debug APK
-        run: gradle assembleDebug --no-daemon
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: ProfileLens-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
-"""
-
-files["app/src/main/java/com/local/profilelens/MainActivity.kt"] = """package com.local.profilelens
+package com.local.profilelens
 
 import android.app.Activity
 import android.content.ClipData
@@ -625,10 +498,10 @@ class MainActivity : Activity() {
         DataOutputStream(conn.outputStream).use { out ->
             for ((k, v) in fields) {
                 out.writeBytes("--$boundary\r\n")
-                out.writeBytes("Content-Disposition: form-data; name=\"$k\"\r\n\r\n$v\r\n")
+                out.writeBytes("Content-Disposition: form-data; name="$k"\r\n\r\n$v\r\n")
             }
             out.writeBytes("--$boundary\r\n")
-            out.writeBytes("Content-Disposition: form-data; name=\"$fileField\"; filename=\"$fileName\"\r\n")
+            out.writeBytes("Content-Disposition: form-data; name="$fileField"; filename="$fileName"\r\n")
             out.writeBytes("Content-Type: image/jpeg\r\n\r\n")
             out.write(fileBytes)
             out.writeBytes("\r\n--$boundary--\r\n")
@@ -850,11 +723,3 @@ class MainActivity : Activity() {
         Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
     }
 }
-"""
-
-for path, content in files.items():
-    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(content)
-
-print("ALL FILES CREATED OK")
