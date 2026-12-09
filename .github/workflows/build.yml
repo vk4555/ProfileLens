@@ -14,6 +14,16 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+      - name: Ensure Permanent Signing Keystore
+        run: |
+          if [ ! -f app/rog_hub.jks ]; then
+            keytool -genkeypair -v -keystore app/rog_hub.jks -alias roghub -keyalg RSA -keysize 2048 -validity 10000 -storepass roghub2026 -keypass roghub2026 -dname "CN=ROGHUB, OU=Gaming, O=VK4555, L=India, C=IN"
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add app/rog_hub.jks
+            git commit -m "Add permanent signing keystore for stable Device ID"
+            git push
+          fi
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'

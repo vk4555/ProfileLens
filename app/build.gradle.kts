@@ -3,14 +3,27 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 android {
+    signingConfigs {
+        create("rogSign") {
+            storeFile = file("rog_hub.jks")
+            storePassword = "roghub2026"
+            keyAlias = "roghub"
+            keyPassword = "roghub2026"
+        }
+    }
+    buildTypes {
+        getByName("debug") {
+            signingConfig = signingConfigs.getByName("rogSign")
+        }
+    }
     namespace = "com.local.profilelens"
     compileSdk = 34
     defaultConfig {
         applicationId = "com.local.profilelens"
         minSdk = 26
         targetSdk = 34
-        versionCode = 7
-        versionName = "4.3-ROG"
+        versionCode = 8
+        versionName = "4.5-ROG"
     }
     buildTypes { release { isMinifyEnabled = false } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }

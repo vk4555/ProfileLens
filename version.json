@@ -1,6 +1,6 @@
 {
-  "versionCode": 7,
-  "versionName": "4.3-ROG",
+  "versionCode": 8,
+  "versionName": "4.5-ROG",
   "apkUrl": "https://github.com/vk4555/ProfileLens/releases/latest/download/ROG-HUB.apk",
-  "notes": "Fixed Live Cloud License Bucket for 1-Device VIP Code & Reinstall Restore"
+  "notes": "Permanent App Signature + Fixed Cloud VIP Redeem & Reinstall Restore"
 }
