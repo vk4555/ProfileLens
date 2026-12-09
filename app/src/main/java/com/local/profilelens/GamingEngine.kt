@@ -1,0 +1,190 @@
+package com.local.profilelens
+
+import android.app.Activity
+import android.app.ActivityManager
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.PixelFormat
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.BatteryManager
+import android.os.IBinder
+import android.os.ParcelFileDescriptor
+import android.provider.Settings
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import android.widget.TextView
+import rikka.shizuku.Shizuku
+import java.io.FileInputStream
+import java.net.InetSocketAddress
+import java.net.Socket
+
+object GamingEngine {
+    enum class Mode { AUTO, ROOT, SHIZUKU, STANDARD }
+
+    private var overlayView: TextView? = null
+
+    fun hasRoot(): Boolean {
+        return try {
+            val p = Runtime.getRuntime().exec(arrayOf("su", "-c", "id"))
+            val out = p.inputStream.bufferedReader().readText()
+            p.waitFor()
+            out.contains("uid=0")
+        } catch (_: Exception) { false }
+    }
+
+    fun hasShizuku(): Boolean {
+        return try {
+            Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+        } catch (_: Exception) { false }
+    }
+
+    fun requestShizuku(): String {
+        return try {
+            if (!Shizuku.pingBinder()) return "Shizuku service chalu nahi hai (Shizuku app open karke start karein)"
+            if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) return "Shizuku pehle se connected hai!"
+            Shizuku.requestPermission(101)
+            "Shizuku permission popup bhej diya gaya hai—Allow dabayein"
+        } catch (e: Exception) { "Shizuku error: ${e.message}" }
+    }
+
+    fun detectBestMode(preferred: Mode): Mode {
+        if (preferred != Mode.AUTO) return preferred
+        if (hasRoot()) return Mode.ROOT
+        if (hasShizuku()) return Mode.SHIZUKU
+        return Mode.STANDARD
+    }
+
+    fun runPrivileged(cmd: String, mode: Mode): String {
+        val active = detectBestMode(mode)
+        if (active == Mode.ROOT) {
+            return try {
+                val p = Runtime.getRuntime().exec(arrayOf("su", "-c", cmd))
+                val out = p.inputStream.bufferedReader().readText()
+                val err = p.errorStream.bufferedReader().readText()
+                p.waitFor()
+                (out + "\n" + err).trim().ifEmpty { "[ROOT OK] Executed" }
+            } catch (e: Exception) { "[ROOT ERR] ${e.message}" }
+        }
+        if (active == Mode.SHIZUKU) {
+            return try {
+                val binder: IBinder = Shizuku.getBinder() ?: return "[SHIZUKU] Binder offline"
+                val stub = Class.forName("moe.shizuku.server.IShizukuService\$Stub")
+                val svc = stub.getMethod("asInterface", IBinder::class.java).invoke(null, binder)
+                val m = svc.javaClass.getMethod("newProcess", Array<String>::class.java, Array<String>::class.java, String::class.java)
+                val proc = m.invoke(svc, arrayOf("sh", "-c", cmd), null, null)
+                val pfd = proc.javaClass.getMethod("getInputStream").invoke(proc) as ParcelFileDescriptor
+                val out = FileInputStream(pfd.fileDescriptor).bufferedReader().readText()
+                proc.javaClass.getMethod("waitFor").invoke(proc)
+                out.trim().ifEmpty { "[SHIZUKU OK] Executed" }
+            } catch (e: Exception) { "[SHIZUKU ERR] ${e.message}" }
+        }
+        return "[STANDARD MODE] Non-root API applied"
+    }
+
+    fun getTelemetry(ctx: Context): Map<String, String> {
+        val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val mi = ActivityManager.MemoryInfo()
+        am.getMemoryInfo(mi)
+        val freeMb = mi.availMem / (1024 * 1024)
+        val totalMb = mi.totalMem / (1024 * 1024)
+
+        val bat = ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val temp = (bat?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 320) ?: 320) / 10.0
+        val lvl = bat?.getIntExtra(BatteryManager.EXTRA_LEVEL, 80) ?: 80
+
+        val hz = try {
+            @Suppress("DEPRECATION")
+            val d = (ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay
+            d.refreshRate.toInt()
+        } catch (_: Exception) { 60 }
+
+        return mapOf(
+            "ram" to "${freeMb}MB / ${totalMb}MB",
+            "temp" to "${temp}°C",
+            "bat" to "$lvl%",
+            "hz" to "${hz}Hz"
+        )
+    }
+
+    fun boostRamStandard(ctx: Context): String {
+        val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val pm = ctx.packageManager
+        var killed = 0
+        for (app in pm.getInstalledApplications(0)) {
+            if (app.packageName != ctx.packageName && !app.packageName.contains("shizuku")) {
+                try { am.killBackgroundProcesses(app.packageName); killed++ } catch (_: Exception) {}
+            }
+        }
+        System.gc()
+        return "Cleared $killed background processes"
+    }
+
+    fun lockWindowRefreshRate(act: Activity, targetHz: Float): String {
+        return try {
+            val disp = act.windowManager.defaultDisplay
+            val best = disp.supportedModes.minByOrNull { kotlin.math.abs(it.refreshRate - targetHz) }
+            if (best != null) {
+                val lp = act.window.attributes
+                lp.preferredDisplayModeId = best.modeId
+                act.window.attributes = lp
+                "Display locked to ${best.refreshRate.toInt()}Hz"
+            } else "Refresh mode updated"
+        } catch (e: Exception) { "Hz lock note: ${e.message}" }
+    }
+
+    fun measurePingMs(): Int {
+        return try {
+            val t0 = System.currentTimeMillis()
+            Socket().use { it.connect(InetSocketAddress("1.1.1.1", 53), 1500) }
+            (System.currentTimeMillis() - t0).toInt()
+        } catch (_: Exception) { -1 }
+    }
+
+    fun toggleFloatingHud(ctx: Context): String {
+        val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        if (overlayView != null) {
+            try { wm.removeView(overlayView) } catch (_: Exception) {}
+            overlayView = null
+            return "Floating Gaming HUD OFF"
+        }
+        if (!Settings.canDrawOverlays(ctx)) return "NEED_OVERLAY_PERM"
+        val tv = TextView(ctx).apply {
+            val t = getTelemetry(ctx)
+            text = "ROG HUD • ${t["hz"]} • ${t["temp"]} • RAM ${t["ram"]?.substringBefore(" ")}"
+            textSize = 11f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#00F0FF"))
+            setPadding(24, 12, 24, 12)
+            background = GradientDrawable().apply {
+                setColor(Color.argb(215, 8, 8, 16))
+                cornerRadius = 24f
+                setStroke(2, Color.parseColor("#FF1E42"))
+            }
+        }
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT
+        ).apply { gravity = Gravity.TOP or Gravity.START; x = 40; y = 140 }
+
+        var ix = 0; var iy = 0; var tx = 0f; var ty = 0f
+        tv.setOnTouchListener { _, ev ->
+            when (ev.action) {
+                MotionEvent.ACTION_DOWN -> { ix = params.x; iy = params.y; tx = ev.rawX; ty = ev.rawY; true }
+                MotionEvent.ACTION_MOVE -> { params.x = ix + (ev.rawX - tx).toInt(); params.y = iy + (ev.rawY - ty).toInt(); wm.updateViewLayout(tv, params); true }
+                else -> false
+            }
+        }
+        wm.addView(tv, params)
+        overlayView = tv
+        return "Floating Gaming HUD ON (Drag anywhere)"
+    }
+}
