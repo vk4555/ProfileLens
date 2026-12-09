@@ -180,10 +180,23 @@ object GamingEngine {
         return digest.joinToString("") { "%02X".format(it) }.take(4)
     }
 
+    private var currentLiveFps = 0
+    private var fpsFrameCallback: android.view.Choreographer.FrameCallback? = null
+
+    fun getLiveFps(ctx: Context): Int {
+        if (currentLiveFps > 0) return currentLiveFps
+        return getTelemetry(ctx)["hz"]?.replace("Hz", "")?.toIntOrNull() ?: 60
+    }
+
     fun toggleFloatingHud(ctx: Context): String {
         val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
         if (overlayView != null) {
             hudHandler?.removeCallbacksAndMessages(null)
+            fpsFrameCallback?.let {
+                try { android.view.Choreographer.getInstance().removeFrameCallback(it) } catch (_: Exception) {}
+            }
+            fpsFrameCallback = null
+            currentLiveFps = 0
             try { wm.removeView(overlayView) } catch (_: Exception) {}
             overlayView = null
             return "Floating Gaming HUD OFF"
@@ -220,18 +233,29 @@ object GamingEngine {
         wm.addView(tv, params)
         overlayView = tv
 
-        val h = Handler(Looper.getMainLooper())
-        hudHandler = h
-        val ticker = object : Runnable {
-            override fun run() {
+        var frameCount = 0
+        var lastNs = System.nanoTime()
+        val cb = object : android.view.Choreographer.FrameCallback {
+            override fun doFrame(frameTimeNanos: Long) {
                 if (overlayView == null) return
-                val t = getTelemetry(ctx)
-                overlayView?.text = "ROG LIVE • ${t["hz"]} • ${t["temp"]} • RAM ${t["ram"]?.substringBefore(" ")}"
-                h.postDelayed(this, 2000)
+                frameCount++
+                val diffMs = (frameTimeNanos - lastNs) / 1_000_000L
+                if (diffMs >= 1000L) {
+                    currentLiveFps = ((frameCount * 1000L) / diffMs).toInt().coerceIn(1, 144)
+                    frameCount = 0
+                    lastNs = frameTimeNanos
+                    val t = getTelemetry(ctx)
+                    overlayView?.text = "ROG LIVE • ${currentLiveFps} FPS • ${t["temp"]} • RAM ${t["ram"]?.substringBefore(" ")}"
+                }
+                android.view.Choreographer.getInstance().postFrameCallback(this)
             }
         }
-        ticker.run()
-        return "Live Gaming HUD ON (Auto-refreshing every 2s)"
+        fpsFrameCallback = cb
+        val t0 = getTelemetry(ctx)
+        currentLiveFps = getLiveFps(ctx)
+        tv.text = "ROG LIVE • ${currentLiveFps} FPS • ${t0["temp"]} • RAM ${t0["ram"]?.substringBefore(" ")}"
+        android.view.Choreographer.getInstance().postFrameCallback(cb)
+        return "Live FPS Meter HUD ON (Real-time frame counter)"
     }
 
     fun toggleProCrosshair(ctx: Context): String {

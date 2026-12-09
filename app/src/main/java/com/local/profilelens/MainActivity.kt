@@ -166,7 +166,7 @@ class MainActivity : Activity() {
         }
         val (c1, v1) = teleCell("FREE RAM", activeTheme.accent); teleRam = v1
         val (c2, v2) = teleCell("TEMP", activeTheme.primary); teleTemp = v2
-        val (c3, v3) = teleCell("REFRESH", activeTheme.secondary); teleHz = v3
+        val (c3, v3) = teleCell("LIVE FPS", activeTheme.secondary); teleHz = v3
         val (c4, v4) = teleCell("PING", colEmerald); telePing = v4
         teleCard.addView(c1); teleCard.addView(c2); teleCard.addView(c3); teleCard.addView(c4)
         boostCol.addView(teleCard)
@@ -747,7 +747,7 @@ class MainActivity : Activity() {
         val t = GamingEngine.getTelemetry(this)
         teleRam.text = t["ram"]?.substringBefore(" ") ?: "--"
         teleTemp.text = t["temp"] ?: "--"
-        teleHz.text = t["hz"] ?: "60Hz"
+        teleHz.text = "${GamingEngine.getLiveFps(this)} FPS"
         Thread {
             val p = GamingEngine.measurePingMs()
             runOnUiThread { telePing.text = if (p > 0) "${p}ms" else "NET" }

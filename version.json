@@ -1,6 +1,6 @@
 {
-  "versionCode": 4,
-  "versionName": "4.0-ROG",
+  "versionCode": 5,
+  "versionName": "4.1-ROG",
   "apkUrl": "https://github.com/vk4555/ProfileLens/releases/latest/download/ROG-HUB.apk",
-  "notes": "Admin Theme/Color Studio (All Users vs Admin Only) + Ultra Smoothness & Aim Crosshair"
+  "notes": "Added Real-Time Live FPS Meter to Floating Gaming HUD & Dashboard"
 }
