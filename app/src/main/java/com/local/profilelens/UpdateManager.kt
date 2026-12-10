@@ -17,7 +17,7 @@ import java.net.URL
 object UpdateManager {
     const val CURRENT_VERSION_CODE = 9
     const val CURRENT_VERSION_NAME = "4.6-ROG"
-    private const val VERSION_JSON_URL = "https://raw.githubusercontent.com/vk4555/ProfileLens/main/version.json"
+    private const val VERSION_JSON_URL = "https://raw.githubusercontent.com/vk4555/ProfileLens/main/version.json?t=" + System.currentTimeMillis()
 
     fun checkForUpdates(act: Activity, silent: Boolean = true) {
         Thread {
