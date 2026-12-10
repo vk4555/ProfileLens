@@ -23,8 +23,8 @@ object AdManager {
     private const val KEY_TEST_MODE = "unity_test_mode"
     private const val KEY_AD_FREE_UNTIL = "ad_free_until_ms"
     private const val DEFAULT_TEST_GAME_ID = "800501562"
-    private const val BANNER_ID = "BP_Banner_Android"
-    private const val REWARDED_ID = "BP_Rewarded_Android"
+    private const val BANNER_ID = "Banner_Android"
+    private const val REWARDED_ID = "Rewarded_Android"
     private const val TWO_HOURS_MS = 2L * 60L * 60L * 1000L
 
     private var initializedId: String? = null
@@ -101,7 +101,7 @@ object AdManager {
     }
 
     private var lastAdError: String = ""
-    private var loadedRewardedId: String = "BP_Rewarded_Android"
+    private var loadedRewardedId: String = "Rewarded_Android"
 
     fun initSdk(activity: Activity) {
         val gid = getGameId(activity)
@@ -157,7 +157,7 @@ object AdManager {
         bannerSlotRef?.removeAllViews()
         bannerSlotRef?.visibility = View.GONE
     }
-    private fun loadRewarded(pid: String = REWARDED_ID) {
+    private fun loadRewarded(pid: String = "Rewarded_Android") {
         if (!UnityAds.isInitialized) return
         UnityAds.load(pid, object : IUnityAdsLoadListener {
             override fun onUnityAdsAdLoaded(placementId: String?) {
@@ -167,8 +167,8 @@ object AdManager {
                 handler.post { syncUiState() }
             }
             override fun onUnityAdsFailedToLoad(placementId: String?, error: UnityAds.UnityAdsLoadError?, message: String?) {
-                if (pid == "BP_Rewarded_Android") {
-                    loadRewarded("Rewarded_Android")
+                if (pid == "Rewarded_Android") {
+                    loadRewarded("BP_Rewarded_Android")
                     return
                 }
                 rewardedReady = false

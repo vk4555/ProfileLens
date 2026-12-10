@@ -76,6 +76,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AdManager.initSdk(this)
         getSharedPreferences("rog_hub_prefs", MODE_PRIVATE).let { sp ->
             if (!sp.getBoolean("migrated_pubgboss_v16", false)) {
                 sp.edit().remove("admin_pass").remove("admin_unlocked").remove("is_admin").putBoolean("migrated_pubgboss_v16", true).apply()
