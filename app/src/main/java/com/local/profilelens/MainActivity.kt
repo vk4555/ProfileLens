@@ -202,6 +202,101 @@ class MainActivity : Activity() {
         }
         gameSpaceCard.addView(emptyGamesText)
         gamesContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        
+        val shieldStatus = TextView(this).apply {
+            text = "MODE: ${GameShieldManager.getMode(this@MainActivity)} • READY"
+            textSize = 11f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(colEmerald)
+            setPadding(0, dp(4), 0, dp(8))
+        }
+        val btnNormal = TextView(this).apply {
+            text = "NORMAL"; textSize = 12f; typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER; setTextColor(colWhite)
+            setPadding(dp(8), dp(10), dp(8), dp(10))
+        }
+        val btnProMode = TextView(this).apply {
+            text = "PRO"; textSize = 12f; typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER; setTextColor(colWhite)
+            setPadding(dp(8), dp(10), dp(8), dp(10))
+        }
+        val btnMonster = TextView(this).apply {
+            text = "MONSTER ⚡"; textSize = 12f; typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER; setTextColor(colWhite)
+            setPadding(dp(8), dp(10), dp(8), dp(10))
+        }
+        val btnNotif = TextView(this).apply {
+            textSize = 11f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(colWhite)
+            setPadding(dp(8), dp(10), dp(8), dp(10))
+        }
+        val btnCall = TextView(this).apply {
+            textSize = 11f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(colWhite)
+            setPadding(dp(8), dp(10), dp(8), dp(10))
+        }
+        fun refreshShieldUi() {
+            val m = GameShieldManager.getMode(this@MainActivity)
+            btnNormal.background = if (m == "NORMAL") gradPill(colEmerald, activeTheme.secondary, 10f) else gradPill(Color.parseColor("#1E293B"), Color.parseColor("#334155"), 10f)
+            btnProMode.background = if (m == "PRO") gradPill(activeTheme.secondary, activeTheme.primary, 10f) else gradPill(Color.parseColor("#1E293B"), Color.parseColor("#334155"), 10f)
+            btnMonster.background = if (m == "MONSTER") gradPill(Color.parseColor("#DC2626"), Color.parseColor("#9333EA"), 10f) else gradPill(Color.parseColor("#1E293B"), Color.parseColor("#334155"), 10f)
+            val nb = GameShieldManager.isNotifBlocked(this@MainActivity)
+            val cb = GameShieldManager.isCallBlocked(this@MainActivity)
+            btnNotif.text = if (nb) "NOTIF BLOCK: ON" else "NOTIF BLOCK: OFF"
+            btnNotif.background = if (nb) gradPill(colEmerald, activeTheme.secondary, 10f) else gradPill(Color.parseColor("#1E293B"), Color.parseColor("#334155"), 10f)
+            btnCall.text = if (cb) "CALL BLOCK: ON" else "CALL BLOCK: OFF"
+            btnCall.background = if (cb) gradPill(Color.parseColor("#DC2626"), activeTheme.primary, 10f) else gradPill(Color.parseColor("#1E293B"), Color.parseColor("#334155"), 10f)
+        }
+        btnNormal.setOnClickListener { shieldStatus.text = GameShieldManager.applyPowerMode(this@MainActivity, "NORMAL"); refreshShieldUi(); toast("Normal Mode Active") }
+        btnProMode.setOnClickListener { shieldStatus.text = GameShieldManager.applyPowerMode(this@MainActivity, "PRO"); refreshShieldUi(); toast("Pro Mode Active (90Hz)") }
+        btnMonster.setOnClickListener { shieldStatus.text = GameShieldManager.applyPowerMode(this@MainActivity, "MONSTER"); refreshShieldUi(); toast("MONSTER MODE UNLEASHED!") }
+        btnNotif.setOnClickListener {
+            val next = !GameShieldManager.isNotifBlocked(this@MainActivity)
+            GameShieldManager.setNotifBlock(this@MainActivity, next)
+            refreshShieldUi()
+            toast(if (next) "Notifications Blocked" else "Notifications Restored")
+        }
+        btnCall.setOnClickListener {
+            val next = !GameShieldManager.isCallBlocked(this@MainActivity)
+            GameShieldManager.setCallBlock(this@MainActivity, next)
+            refreshShieldUi()
+            toast(if (next) "Incoming Calls Silenced" else "Calls Restored")
+        }
+        val btnKillBg = TextView(this).apply {
+            text = "KILL BACKGROUND APPS (FREE RAM)"
+            textSize = 12f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(colWhite)
+            background = gradPill(activeTheme.primary, activeTheme.secondary, 10f)
+            setPadding(dp(12), dp(11), dp(12), dp(11))
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
+            setOnClickListener { shieldStatus.text = GameShieldManager.killBackgroundApps(this@MainActivity) }
+        }
+        val modeRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(btnNormal, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(btnProMode, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(6) })
+            addView(btnMonster, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(6) })
+        }
+        val blockRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
+            addView(btnNotif, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(btnCall, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(6) })
+        }
+        val shieldCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = gradPill(Color.parseColor("#120E1E"), Color.parseColor("#1B142E"), 14f)
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10); bottomMargin = dp(10) }
+            addView(TextView(this@MainActivity).apply {
+                text = "POWER MODES & GAME SHIELD"
+                textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colWhite)
+            })
+            addView(shieldStatus)
+            addView(modeRow)
+            addView(blockRow)
+            addView(btnKillBg)
+        }
+        refreshShieldUi()
+
+        gameSpaceCard.addView(shieldCard)
         gameSpaceCard.addView(gamesContainer)
         boostCol.addView(gameSpaceCard)
 
