@@ -140,7 +140,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(12) }
         }
         tCol.addView(TextView(this).apply {
-            text = "ROG HUB • v4.9.5-ROG"; textSize = 22f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colWhite); letterSpacing = 0.08f
+            text = "ROG HUB • v4.9.6-ROG"; textSize = 22f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colWhite); letterSpacing = 0.08f
         })
         modeStatusText = TextView(this).apply {
             text = "ENGINE: DETECTING..."; textSize = 12f; typeface = Typeface.DEFAULT_BOLD; setTextColor(activeTheme.accent)
@@ -705,7 +705,7 @@ class MainActivity : Activity() {
             background = styledCard(Color.argb(180, 8, 10, 20), 95, 12f); setPadding(dp(12), dp(10), dp(12), dp(10))
         }
         val unityIdInput = android.widget.EditText(this).apply {
-            hint = "Unity Android Game ID"
+            hint = "Unity Android Game ID"; setText("800501562")
             setText(if (AdManager.getGameId(this@MainActivity) == "800501562") "" else AdManager.getGameId(this@MainActivity))
             setTextColor(colWhite)
             setHintTextColor(Color.parseColor("#94A3B8"))
@@ -716,7 +716,7 @@ class MainActivity : Activity() {
         }
         var admTestFlag = AdManager.isTestMode(this)
         val unityModeBtn = Button(this).apply {
-            text = if (admTestFlag) "AD MODE: TEST ADS (TAP FOR LIVE)" else "AD MODE: LIVE REVENUE ADS"
+            text = if (admTestFlag) "AD MODE: LIVE REVENUE ADS" else "AD MODE: LIVE REVENUE ADS"
             textSize = 12f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(colWhite)
@@ -724,7 +724,7 @@ class MainActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(6) }
             setOnClickListener {
                 admTestFlag = !admTestFlag
-                text = if (admTestFlag) "AD MODE: TEST ADS (TAP FOR LIVE)" else "AD MODE: LIVE REVENUE ADS"
+                text = if (admTestFlag) "AD MODE: LIVE REVENUE ADS" else "AD MODE: LIVE REVENUE ADS"
             }
         }
         val unitySaveBtn = Button(this).apply {
