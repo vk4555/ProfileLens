@@ -118,16 +118,31 @@ object GamingEngine {
         (System.currentTimeMillis() - t0).toInt()
     } catch (_: Exception) { -1 }
 
-    fun generateVipCode(): String {
-        val c = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; val r = SecureRandom()
-        val s = (1..4).map { c[r.nextInt(c.length)] }.joinToString("")
-        return "ROG-VIP-$s-${signSalt(s)}"
+    fun generateVipCode(days: Int = 30): String {
+        val d = days.coerceIn(1, 365)
+        val chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+        val salt = (1..4).map { chars.random() }.joinToString("")
+        return if (d == 30) {
+            "ROG-VIP-$salt-${signSalt(salt)}"
+        } else {
+            "ROG-${d}D-$salt-${signSalt("${d}D:$salt")}"
+        }
     }
 
-    fun verifyVipCode(raw: String): Boolean {
+    fun extractVipDays(raw: String): Int {
         val p = raw.trim().uppercase().split("-")
-        return p.size == 4 && p[0] == "ROG" && p[1] == "VIP" && p[2].length == 4 && p[3].length == 4 && signSalt(p[2]) == p[3]
+        if (p.size != 4 || p[0] != "ROG" || p[2].length != 4 || p[3].length != 4) return 0
+        if (p[1] == "VIP") {
+            return if (signSalt(p[2]) == p[3]) 30 else 0
+        }
+        if (p[1].endsWith("D")) {
+            val d = p[1].dropLast(1).toIntOrNull() ?: return 0
+            if (d in 1..365 && signSalt("${d}D:${p[2]}") == p[3]) return d
+        }
+        return 0
     }
+
+    fun verifyVipCode(raw: String): Boolean = extractVipDays(raw) > 0
 
     private fun signSalt(s: String): String =
         MessageDigest.getInstance("SHA-256").digest("$SECRET:$s".toByteArray()).joinToString("") { "%02X".format(it) }.take(4)

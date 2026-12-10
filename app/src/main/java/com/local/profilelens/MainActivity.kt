@@ -141,7 +141,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(12) }
         }
         tCol.addView(TextView(this).apply {
-            text = "ROG HUB • v4.9.7-ROG"; textSize = 22f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colWhite); letterSpacing = 0.08f
+            text = "ROG HUB • v4.9.8-ROG"; textSize = 22f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colWhite); letterSpacing = 0.08f
         })
         modeStatusText = TextView(this).apply {
             text = "ENGINE: DETECTING..."; textSize = 12f; typeface = Typeface.DEFAULT_BOLD; setTextColor(activeTheme.accent)
@@ -674,13 +674,49 @@ class MainActivity : Activity() {
             background = styledCard(Color.argb(185, 8, 10, 20), 100, 12f); setPadding(dp(12), dp(11), dp(12), dp(11))
         }
         admCard.addView(generatedCodeText)
+        val vipDaysInput = EditText(this).apply {
+            setText("30")
+            hint = "Days (1-365)"
+            inputType = InputType.TYPE_CLASS_NUMBER
+            gravity = Gravity.CENTER
+            textSize = 13f
+            setTextColor(colWhite)
+            setHintTextColor(colSilver)
+            background = styledCard(Color.argb(180, 8, 10, 20), 95, 10f)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            layoutParams = LinearLayout.LayoutParams(dp(58), -2)
+        }
+        val daysRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
+        }
+        daysRow.addView(vipDaysInput)
+        listOf(1, 2, 3, 7, 30, 365).forEach { dVal ->
+            daysRow.addView(TextView(this).apply {
+                text = "${dVal}D"
+                textSize = 11f
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                setTextColor(colWhite)
+                background = styledCard(Color.argb(170, 24, 24, 48), 95, 10f)
+                setPadding(dp(6), dp(9), dp(6), dp(9))
+                layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(4) }
+                setOnClickListener {
+                    vipDaysInput.setText(dVal.toString())
+                    toast("VIP Duration: $dVal ${if (dVal == 1) "Day" else "Days"}")
+                }
+            })
+        }
+        admCard.addView(daysRow)
+
         val genRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) } }
         genRow.addView(TextView(this).apply {
             text = "GENERATE 1-DEVICE CODE"; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(colWhite)
             background = gradPill(colEmerald, activeTheme.secondary, 12f); setPadding(0, dp(12), 0, dp(12))
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
             setOnClickListener {
-                val code = GamingEngine.generateVipCode()
+                val code = GamingEngine.generateVipCode((vipDaysInput.text.toString().trim().toIntOrNull() ?: 30).coerceIn(1, 365))
                 prefs.edit().putString("last_gift_code", code).apply()
                 generatedCodeText.text = code
                 (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("VIP", code))

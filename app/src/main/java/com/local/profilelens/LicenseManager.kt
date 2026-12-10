@@ -13,7 +13,7 @@ import java.util.Locale
 object LicenseManager {
     private const val LEDGER_URL = "https://api.restful-api.dev/objects/ff808181a2289a8e01a25b56ba4a2567"
     private const val WRAP_DATA = true
-    private const val THIRTY_DAYS_MS = 30L * 24L * 60L * 60L * 1000L
+    private const val (vipDays * 24L * 60L * 60L * 1000L) = 30L * 24L * 60L * 60L * 1000L
 
     fun getDeviceId(ctx: Context): String =
         (Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ANDROID_ID) ?: "UNKNOWN_DEVICE").trim().uppercase()
@@ -80,7 +80,8 @@ object LicenseManager {
 
     fun redeemCodeForDevice(ctx: Context, rawCode: String, callback: (Boolean, String) -> Unit) {
         val code = rawCode.trim().uppercase()
-        if (!GamingEngine.verifyVipCode(code)) {
+        val vipDays = GamingEngine.extractVipDays(code)
+        if (vipDays <= 0) {
             callback(false, "Invalid VIP Code! Sahi token format check karein.")
             return
         }
@@ -118,7 +119,7 @@ object LicenseManager {
                     }
                 }
 
-                val expiry = System.currentTimeMillis() + THIRTY_DAYS_MS
+                val expiry = System.currentTimeMillis() + (vipDays * 24L * 60L * 60L * 1000L)
                 val record = JSONObject().apply {
                     put("deviceId", myId); put("deviceName", myName); put("expiry", expiry); put("code", code); put("source", "VIP_CODE")
                 }
@@ -133,7 +134,7 @@ object LicenseManager {
                     return@Thread
                 }
                 prefs.edit().putLong("pro_expiry", expiry).apply()
-                callback(true, "VIP PRO UNLOCKED FOR 30 DAYS!\nLocked to: $myName ($myId)\nValid till: ${formatExpiryDate(expiry)}")
+                callback(true, "VIP PRO UNLOCKED FOR $vipDays ${if (vipDays == 1) "DAY" else "DAYS"}!\nLocked to: $myName ($myId)\nValid till: ${formatExpiryDate(expiry)}")
             } catch (e: Exception) {
                 callback(false, "Error: ${e.message}")
             }
