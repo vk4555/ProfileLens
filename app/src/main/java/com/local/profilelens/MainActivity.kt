@@ -46,8 +46,8 @@ class MainActivity : Activity() {
     private lateinit var adBannerSlot: android.widget.FrameLayout
     override fun onResume() {
         super.onResume()
-        AdManager.onHostResume(this)
-        ThermalGuard.checkAndCool(this)
+        try { AdManager.onHostResume(this) } catch (_: Throwable) {}
+        try { ThermalGuard.checkAndCool(this) } catch (_: Throwable) {}
     }
     override fun onPause() {
         AdManager.onHostPause()
@@ -494,10 +494,12 @@ class MainActivity : Activity() {
             addView(adFreeActionBtn)
         }
         proCol.addView(adFreeCard)
-        AdManager.attach(this@MainActivity, adBannerSlot, adFreeStatusText, adFreeActionBtn) {
+        try {
+            AdManager.attach(this@MainActivity, adBannerSlot, adFreeStatusText, adFreeActionBtn) {
             tierBadge.text.toString().contains("VIP", ignoreCase = true) ||
                 tierBadge.text.toString().contains("PRO", ignoreCase = true)
         }
+        } catch (t: Throwable) { toast("Ad Init: ${t.javaClass.simpleName}") }
 
         val giftCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; background = styledCard(activeTheme.cardTint, 110, 20f)
