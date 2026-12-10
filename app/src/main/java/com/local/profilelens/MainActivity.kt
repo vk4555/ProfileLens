@@ -268,7 +268,7 @@ class MainActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
             setOnClickListener { shieldStatus.text = GameShieldManager.killBackgroundApps(this@MainActivity) }
         }
-        val modeRow = LinearLayout(this).apply {
+        val shieldModeRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             addView(btnNormal, LinearLayout.LayoutParams(0, -2, 1f))
             addView(btnProMode, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(6) })
@@ -290,7 +290,7 @@ class MainActivity : Activity() {
                 textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colWhite)
             })
             addView(shieldStatus)
-            addView(modeRow)
+            addView(shieldModeRow)
             addView(blockRow)
             addView(btnKillBg)
         }

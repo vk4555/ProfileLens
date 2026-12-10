@@ -103,7 +103,7 @@ object AdManager {
     fun initSdk(activity: Activity) {
         val gid = getGameId(activity)
         val test = isTestMode(activity)
-        if (initializedId == gid && initializedTest == test && UnityAds.isInitialized()) {
+        if (initializedId == gid && initializedTest == test && UnityAds.isInitialized) {
             if (!isAdFreeActive(activity)) {
                 loadBanner(activity)
                 loadRewarded()
@@ -154,7 +154,7 @@ object AdManager {
         bannerSlotRef?.visibility = View.GONE
     }
     private fun loadRewarded() {
-        if (!UnityAds.isInitialized()) return
+        if (!UnityAds.isInitialized) return
         UnityAds.load(REWARDED_ID, object : IUnityAdsLoadListener {
             override fun onUnityAdsAdLoaded(placementId: String?) {
                 rewardedReady = true
@@ -172,7 +172,7 @@ object AdManager {
             Toast.makeText(activity, "VIP Pro Active — Ads Already Disabled!", Toast.LENGTH_SHORT).show()
             return
         }
-        if (!UnityAds.isInitialized()) {
+        if (!UnityAds.isInitialized) {
             initSdk(activity)
             Toast.makeText(activity, "Loading Ad Engine... Tap again in 3s", Toast.LENGTH_SHORT).show()
             return
@@ -226,7 +226,7 @@ object AdManager {
             val tag = if (isTestMode(ctx)) "TEST ADS" else "LIVE ADS"
             status.text = if (rewardedReady) "FREE MODE ($tag) • VIDEO AD READY" else "FREE MODE ($tag) • LOADING AD..."
             btn.text = "WATCH 1 AD → 2 HOURS AD-FREE"
-            if (ctx is Activity && UnityAds.isInitialized() && bannerView == null) loadBanner(ctx)
+            if (ctx is Activity && UnityAds.isInitialized && bannerView == null) loadBanner(ctx)
         }
     }
 
@@ -238,7 +238,7 @@ object AdManager {
     fun onHostResume(activity: Activity) {
         handler.removeCallbacks(ticker)
         handler.post(ticker)
-        if (!isAdFreeActive(activity) && UnityAds.isInitialized() && bannerView == null) {
+        if (!isAdFreeActive(activity) && UnityAds.isInitialized && bannerView == null) {
             loadBanner(activity)
         }
     }
