@@ -168,7 +168,7 @@ object AdManager {
             }
             override fun onUnityAdsFailedToLoad(placementId: String?, error: UnityAds.UnityAdsLoadError?, message: String?) {
                 if (pid == "Rewarded_Android") {
-                    loadRewarded("BP_Rewarded_Android")
+                    loadRewarded("Interstitial_Android")
                     return
                 }
                 rewardedReady = false
