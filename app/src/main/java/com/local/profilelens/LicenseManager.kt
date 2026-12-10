@@ -13,7 +13,7 @@ import java.util.Locale
 object LicenseManager {
     private const val LEDGER_URL = "https://api.restful-api.dev/objects/ff808181a2289a8e01a25b56ba4a2567"
     private const val WRAP_DATA = true
-    private const val (vipDays * 24L * 60L * 60L * 1000L) = 30L * 24L * 60L * 60L * 1000L
+    private const val THIRTY_DAYS_MS = 30L * 24L * 60L * 60L * 1000L
 
     fun getDeviceId(ctx: Context): String =
         (Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ANDROID_ID) ?: "UNKNOWN_DEVICE").trim().uppercase()
