@@ -229,4 +229,17 @@ object AdManager {
             if (ctx is Activity && UnityAds.isInitialized() && bannerView == null) loadBanner(ctx)
         }
     }
+
+    fun onHostPause() {
+        handler.removeCallbacks(ticker)
+        destroyBanner()
+    }
+
+    fun onHostResume(activity: Activity) {
+        handler.removeCallbacks(ticker)
+        handler.post(ticker)
+        if (!isAdFreeActive(activity) && UnityAds.isInitialized() && bannerView == null) {
+            loadBanner(activity)
+        }
+    }
 }

@@ -44,6 +44,15 @@ class MainActivity : Activity() {
     private lateinit var navBoostBtn: TextView
     private lateinit var navProBtn: TextView
     private lateinit var adBannerSlot: android.widget.FrameLayout
+    override fun onResume() {
+        super.onResume()
+        AdManager.onHostResume(this)
+        ThermalGuard.checkAndCool(this)
+    }
+    override fun onPause() {
+        AdManager.onHostPause()
+        super.onPause()
+    }
     private lateinit var navAdminBtn: TextView
     private lateinit var pageBoost: ScrollView
     private lateinit var pagePro: ScrollView
