@@ -77,6 +77,11 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         getSharedPreferences("rog_hub_prefs", MODE_PRIVATE).let { sp ->
+            if (!sp.getBoolean("migrated_pubgboss_v16", false)) {
+                sp.edit().remove("admin_pass").remove("admin_unlocked").remove("is_admin").putBoolean("migrated_pubgboss_v16", true).apply()
+            }
+        }
+        getSharedPreferences("rog_hub_prefs", MODE_PRIVATE).let { sp ->
             if (!sp.getBoolean("migrated_pubgboss_v15", false)) {
                 sp.edit().remove("admin_pass").remove("admin_unlocked").remove("is_admin").putBoolean("migrated_pubgboss_v15", true).apply()
             }
@@ -700,7 +705,7 @@ class MainActivity : Activity() {
             background = styledCard(Color.argb(180, 8, 10, 20), 95, 12f); setPadding(dp(12), dp(10), dp(12), dp(10))
         }
         val unityIdInput = android.widget.EditText(this).apply {
-            hint = "Unity Android Game ID (7-digit)"
+            hint = "Unity Android Game ID"
             setText(if (AdManager.getGameId(this@MainActivity) == "800501562") "" else AdManager.getGameId(this@MainActivity))
             setTextColor(colWhite)
             setHintTextColor(Color.parseColor("#94A3B8"))
