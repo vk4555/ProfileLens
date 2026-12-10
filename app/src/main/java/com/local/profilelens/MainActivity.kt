@@ -43,6 +43,7 @@ class MainActivity : Activity() {
 
     private lateinit var navBoostBtn: TextView
     private lateinit var navProBtn: TextView
+    private lateinit var adBannerSlot: android.widget.FrameLayout
     private lateinit var navAdminBtn: TextView
     private lateinit var pageBoost: ScrollView
     private lateinit var pagePro: ScrollView
@@ -351,6 +352,49 @@ class MainActivity : Activity() {
         devCard.addView(devBtnRow)
         proCol.addView(devCard)
 
+        val adFreeStatusText = TextView(this).apply {
+            text = "FREE MODE • LOADING AD..."
+            textSize = 11f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(colEmerald)
+            setPadding(0, dp(4), 0, dp(8))
+        }
+        val adFreeActionBtn = TextView(this).apply {
+            text = "WATCH 1 AD → 2 HOURS AD-FREE"
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(colWhite)
+            background = gradPill(activeTheme.primary, activeTheme.secondary, 10f)
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setOnClickListener { AdManager.watchAdForTwoHours(this@MainActivity) }
+        }
+        val adFreeCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = gradPill(Color.parseColor("#141022"), Color.parseColor("#1D1632"), 14f)
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) }
+            addView(TextView(this@MainActivity).apply {
+                text = "2-HOUR AD-FREE PASS"
+                textSize = 14f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(colWhite)
+            })
+            addView(TextView(this@MainActivity).apply {
+                text = "Watch 1 short video ad to turn off all app ads for 2 hours. (VIP tools like 120Hz & Crosshair require VIP Pro ₹150)"
+                textSize = 11f
+                setTextColor(colSilver)
+                setPadding(0, dp(4), 0, dp(4))
+            })
+            addView(adFreeStatusText)
+            addView(adFreeActionBtn)
+        }
+        proCol.addView(adFreeCard)
+        AdManager.attach(this@MainActivity, adBannerSlot, adFreeStatusText, adFreeActionBtn) {
+            tierBadge.text.toString().contains("VIP", ignoreCase = true) ||
+                tierBadge.text.toString().contains("PRO", ignoreCase = true)
+        }
+
         val giftCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; background = styledCard(activeTheme.cardTint, 110, 20f)
             setPadding(dp(14), dp(14), dp(14), dp(14)); layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
@@ -544,6 +588,47 @@ class MainActivity : Activity() {
             hint = "Paste Device ID or ROG-VIP-... code"; setHintTextColor(colSilver); setTextColor(colWhite); textSize = 14f
             background = styledCard(Color.argb(180, 8, 10, 20), 95, 12f); setPadding(dp(12), dp(10), dp(12), dp(10))
         }
+        val unityIdInput = android.widget.EditText(this).apply {
+            hint = "Unity Android Game ID (7-digit)"
+            setText(if (AdManager.getGameId(this@MainActivity) == "14851") "" else AdManager.getGameId(this@MainActivity))
+            setTextColor(colWhite)
+            setHintTextColor(Color.parseColor("#94A3B8"))
+            textSize = 13f
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = gradPill(Color.parseColor("#0F0C1D"), Color.parseColor("#1A1530"), 10f)
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
+        }
+        var admTestFlag = AdManager.isTestMode(this)
+        val unityModeBtn = Button(this).apply {
+            text = if (admTestFlag) "AD MODE: TEST ADS (TAP FOR LIVE)" else "AD MODE: LIVE REVENUE ADS"
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(colWhite)
+            background = gradPill(Color.parseColor("#1E293B"), Color.parseColor("#334155"), 10f)
+            layoutParams = LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(6) }
+            setOnClickListener {
+                admTestFlag = !admTestFlag
+                text = if (admTestFlag) "AD MODE: TEST ADS (TAP FOR LIVE)" else "AD MODE: LIVE REVENUE ADS"
+            }
+        }
+        val unitySaveBtn = Button(this).apply {
+            text = "SAVE UNITY ADS CONFIG"
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(colWhite)
+            background = gradPill(colEmerald, activeTheme.secondary, 10f)
+            layoutParams = LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(6); bottomMargin = dp(10) }
+            setOnClickListener {
+                val gid = unityIdInput.text.toString().trim()
+                AdManager.saveConfig(this@MainActivity, gid, if (gid.isEmpty()) true else admTestFlag)
+                AdManager.initSdk(this@MainActivity)
+                AdManager.syncUiState()
+                toast(if (gid.isEmpty()) "Saved: Unity Test Mode" else "Saved Live Game ID: $gid")
+            }
+        }
+        admCard.addView(unityIdInput)
+        admCard.addView(unityModeBtn)
+        admCard.addView(unitySaveBtn)
         admCard.addView(inspectInput)
         admCard.addView(Button(this).apply {
             text = "INSPECT CLOUD LICENSE"; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colWhite)
@@ -598,7 +683,17 @@ class MainActivity : Activity() {
         })
         admCol.addView(admCard); pageAdmin.addView(admCol); mainCol.addView(pageAdmin)
 
-        root.addView(mainCol); setContentView(root)
+        root.addView(mainCol); adBannerSlot = android.widget.FrameLayout(this).apply {
+            setBackgroundColor(android.graphics.Color.parseColor("#080810"))
+            visibility = android.view.View.GONE
+        }
+        val rootWithAds = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = android.view.ViewGroup.LayoutParams(-1, -1)
+        }
+        rootWithAds.addView(root, LinearLayout.LayoutParams(-1, 0, 1f))
+        rootWithAds.addView(adBannerSlot, LinearLayout.LayoutParams(-1, -2))
+        setContentView(rootWithAds)
         renderSavedGames(); showTab("boost"); refreshStatus()
 
         UpdateManager.checkForUpdates(this, silent = true)
