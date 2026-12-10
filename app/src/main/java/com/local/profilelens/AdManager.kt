@@ -100,6 +100,9 @@ object AdManager {
         handler.post(ticker)
     }
 
+    private var lastAdError: String = ""
+    private var loadedRewardedId: String = "BP_Rewarded_Android"
+
     fun initSdk(activity: Activity) {
         val gid = getGameId(activity)
         val test = isTestMode(activity)
@@ -122,6 +125,7 @@ object AdManager {
                 }
             }
             override fun onInitializationFailed(error: UnityAds.UnityAdsInitializationError?, message: String?) {
+                lastAdError = "INIT_${error?.name ?: "ERR"}: ${message ?: ""}".trim()
                 activity.runOnUiThread { syncUiState() }
             }
         })
@@ -153,15 +157,22 @@ object AdManager {
         bannerSlotRef?.removeAllViews()
         bannerSlotRef?.visibility = View.GONE
     }
-    private fun loadRewarded() {
+    private fun loadRewarded(pid: String = REWARDED_ID) {
         if (!UnityAds.isInitialized) return
-        UnityAds.load(REWARDED_ID, object : IUnityAdsLoadListener {
+        UnityAds.load(pid, object : IUnityAdsLoadListener {
             override fun onUnityAdsAdLoaded(placementId: String?) {
+                loadedRewardedId = placementId ?: pid
+                lastAdError = ""
                 rewardedReady = true
                 handler.post { syncUiState() }
             }
             override fun onUnityAdsFailedToLoad(placementId: String?, error: UnityAds.UnityAdsLoadError?, message: String?) {
+                if (pid == "BP_Rewarded_Android") {
+                    loadRewarded("Rewarded_Android")
+                    return
+                }
                 rewardedReady = false
+                lastAdError = "${error?.name ?: "ERR"}: ${message ?: ""}".trim()
                 handler.post { syncUiState() }
             }
         })
@@ -179,11 +190,11 @@ object AdManager {
         }
         if (!rewardedReady) {
             loadRewarded()
-            Toast.makeText(activity, "Preparing Rewarded Video... Tap again in 3s", Toast.LENGTH_SHORT).show()
+            Toast.makeText(activity, if (lastAdError.isNotEmpty()) "Ad Error: $lastAdError" else "Preparing Rewarded Video... Tap again in 3s", Toast.LENGTH_LONG).show()
             return
         }
         rewardedReady = false
-        UnityAds.show(activity, REWARDED_ID, object : IUnityAdsShowListener {
+        UnityAds.show(activity, loadedRewardedId, object : IUnityAdsShowListener {
             override fun onUnityAdsShowFailure(placementId: String?, error: UnityAds.UnityAdsShowError?, message: String?) {
                 activity.runOnUiThread {
                     Toast.makeText(activity, "Ad unavailable right now, try again", Toast.LENGTH_SHORT).show()

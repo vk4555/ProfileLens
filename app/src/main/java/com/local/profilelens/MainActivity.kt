@@ -140,7 +140,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(12) }
         }
         tCol.addView(TextView(this).apply {
-            text = "ROG HUB • v4.9.6-ROG"; textSize = 22f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colWhite); letterSpacing = 0.08f
+            text = "ROG HUB • v4.9.7-ROG"; textSize = 22f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colWhite); letterSpacing = 0.08f
         })
         modeStatusText = TextView(this).apply {
             text = "ENGINE: DETECTING..."; textSize = 12f; typeface = Typeface.DEFAULT_BOLD; setTextColor(activeTheme.accent)
