@@ -22,8 +22,8 @@ android {
         applicationId = "com.local.profilelens"
         minSdk = 26
         targetSdk = 34
-        versionCode = 14
-        versionName = "4.9.2-ROG"
+        versionCode = 15
+        versionName = "4.9.3-ROG"
     }
     buildTypes { release { isMinifyEnabled = false } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }

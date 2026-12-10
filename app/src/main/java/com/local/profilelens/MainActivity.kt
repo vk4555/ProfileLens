@@ -18,7 +18,7 @@ import android.widget.*
 
 class MainActivity : Activity() {
     private val PICK_PROOF_CODE = 2002
-    private val ADMIN_PASS = "RIYAL"
+    private val ADMIN_PASS = "PUBGBOSS"
 
     private lateinit var activeTheme: AppTheme
     private var activeUiStyle = "GLASS"
@@ -76,6 +76,11 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        getSharedPreferences("rog_hub_prefs", MODE_PRIVATE).let { sp ->
+            if (!sp.getBoolean("migrated_pubgboss_v15", false)) {
+                sp.edit().remove("admin_pass").remove("admin_unlocked").remove("is_admin").putBoolean("migrated_pubgboss_v15", true).apply()
+            }
+        }
         prefs = getSharedPreferences("rog_hub_prefs", Context.MODE_PRIVATE)
         activeTheme = ThemeManager.getActiveTheme(this)
         activeUiStyle = ThemeManager.getActiveUiStyle(this)
@@ -696,7 +701,7 @@ class MainActivity : Activity() {
         }
         val unityIdInput = android.widget.EditText(this).apply {
             hint = "Unity Android Game ID (7-digit)"
-            setText(if (AdManager.getGameId(this@MainActivity) == "14851") "" else AdManager.getGameId(this@MainActivity))
+            setText(if (AdManager.getGameId(this@MainActivity) == "800501562") "" else AdManager.getGameId(this@MainActivity))
             setTextColor(colWhite)
             setHintTextColor(Color.parseColor("#94A3B8"))
             textSize = 13f

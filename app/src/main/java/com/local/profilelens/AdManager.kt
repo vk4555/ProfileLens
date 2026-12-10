@@ -22,7 +22,7 @@ object AdManager {
     private const val KEY_GAME_ID = "unity_game_id"
     private const val KEY_TEST_MODE = "unity_test_mode"
     private const val KEY_AD_FREE_UNTIL = "ad_free_until_ms"
-    private const val DEFAULT_TEST_GAME_ID = "14851"
+    private const val DEFAULT_TEST_GAME_ID = "800501562"
     private const val BANNER_ID = "Banner_Android"
     private const val REWARDED_ID = "Rewarded_Android"
     private const val TWO_HOURS_MS = 2L * 60L * 60L * 1000L
