@@ -742,8 +742,8 @@ class MainActivity : Activity() {
             background = styledCard(Color.argb(180, 8, 10, 20), 95, 12f); setPadding(dp(12), dp(10), dp(12), dp(10))
         }
         val unityIdInput = android.widget.EditText(this).apply {
-            hint = "Unity Android Game ID"; setText("800501562")
-            setText(if (AdManager.getGameId(this@MainActivity) == "800501562") "" else AdManager.getGameId(this@MainActivity))
+            hint = "Unity Android Game ID"; setText("800523355")
+            setText(if (AdManager.getGameId(this@MainActivity) == "800523355") "" else AdManager.getGameId(this@MainActivity))
             setTextColor(colWhite)
             setHintTextColor(Color.parseColor("#94A3B8"))
             textSize = 13f
