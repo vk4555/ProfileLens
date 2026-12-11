@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer Mecha Shield -->
+    <path android:pathData="M54,20 L82,34 L78,70 L54,88 L30,70 L26,34 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="26"
+                android:startY="20"
+                android:endX="82"
+                android:endY="88"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#FF1744"/>
+                <item android:offset="0.55" android:color="#D500F9"/>
+                <item android:offset="1.0" android:color="#00E5FF"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Dark Obsidian Core -->
+    <path
+        android:pathData="M54,25 L77,37 L73.5,67 L54,82 L34.5,67 L31,37 Z"
+        android:fillColor="#0A0C18"/>
+    <!-- Left & Right Cyber Wings -->
+    <path
+        android:pathData="M34,43 L49,49 L45,55 L35,51 Z"
+        android:fillColor="#00E5FF"/>
+    <path
+        android:pathData="M74,43 L59,49 L63,55 L73,51 Z"
+        android:fillColor="#00E5FF"/>
+    <!-- Aggressive Crimson ROG Eye Visor -->
+    <path android:pathData="M38,57 L54,48 L70,57 L54,73 L46,64 L54,60 L61,63 L54,55 L43,61 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="38"
+                android:startY="48"
+                android:endX="70"
+                android:endY="73"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#FF1744"/>
+                <item android:offset="1.0" android:color="#FF9100"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

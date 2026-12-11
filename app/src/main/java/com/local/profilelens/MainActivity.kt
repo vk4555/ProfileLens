@@ -88,6 +88,8 @@ class MainActivity : Activity() {
             }
         }
         prefs = getSharedPreferences("rog_hub_prefs", Context.MODE_PRIVATE)
+        val activeHz = RogLiquidGlass.enableHighRefreshRate(this)
+        val isLightGlass = RogLiquidGlass.isLight(this)
         activeTheme = ThemeManager.getActiveTheme(this)
         activeUiStyle = ThemeManager.getActiveUiStyle(this)
         selectedAdminThemeId = activeTheme.id
@@ -132,16 +134,18 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             background = styledCard(activeTheme.cardTint, 115, 20f); setPadding(dp(14), dp(12), dp(14), dp(12))
         }
-        header.addView(TextView(this).apply {
-            text = "ROG"; textSize = 17f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
-            setTextColor(colWhite); background = gradPill(activeTheme.primary, activeTheme.secondary, 12f)
-            layoutParams = LinearLayout.LayoutParams(dp(50), dp(46))
+        header.addView(android.widget.ImageView(this).apply {
+            setImageResource(R.drawable.ic_rog_gaming_logo)
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+            background = RogLiquidGlass.glassPill(this@MainActivity, isLightGlass, android.graphics.Color.parseColor("#FF1744"))
+            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48)).apply { rightMargin = dp(10) }
         })
         val tCol = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(12) }
         }
         tCol.addView(TextView(this).apply {
-            text = "ROG HUB • v5.0.0-ROG"; textSize = 22f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colWhite); letterSpacing = 0.08f
+            text = "ROG HUB • v5.1.0-ROG"; textSize = 22f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colWhite); letterSpacing = 0.08f
         })
         modeStatusText = TextView(this).apply {
             text = "ENGINE: DETECTING..."; textSize = 12f; typeface = Typeface.DEFAULT_BOLD; setTextColor(activeTheme.accent)
@@ -155,6 +159,33 @@ class MainActivity : Activity() {
         }
         header.addView(tierBadge)
         mainCol.addView(header)
+        val glassBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8); bottomMargin = dp(6) }
+        }
+        fun pill(lbl: String, hex: String, fn: () -> Unit) = TextView(this).apply {
+            text = lbl; textSize = 11f; typeface = android.graphics.Typeface.DEFAULT_BOLD; gravity = android.view.Gravity.CENTER
+            setTextColor(if (isLightGlass) android.graphics.Color.parseColor("#0F172A") else android.graphics.Color.WHITE)
+            background = RogLiquidGlass.glassPill(this@MainActivity, isLightGlass, android.graphics.Color.parseColor(hex))
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(6) }
+            setOnClickListener { fn() }
+        }
+        glassBar.addView(pill(if (isLightGlass) "🌙 DARK GLASS" else "☀ LIGHT GLASS", "#00E5FF") { RogLiquidGlass.toggleTheme(this); recreate() })
+        glassBar.addView(pill("⚡ ${activeHz}Hz UI", "#76FF03") { toast("Liquid Glass UI locked at ${RogLiquidGlass.enableHighRefreshRate(this)}Hz") })
+        glassBar.addView(pill("ℹ ABOUT", "#FF1744") {
+            val vip = try { tierBadge.text.toString().contains("VIP", true) } catch (_: Exception) { false }
+            val id = try { android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.ANDROID_ID) ?: "UNKNOWN" } catch (_: Exception) { "UNKNOWN" }
+            RogLiquidGlass.showAboutDialog(this, "v5.1.0-ROG", id, vip, activeHz)
+        }.apply { (layoutParams as LinearLayout.LayoutParams).rightMargin = 0 })
+        mainCol.addView(glassBar)
+        val nMsg = RogLiquidGlass.getNotice(this)
+        if (nMsg.isNotEmpty()) mainCol.addView(TextView(this).apply {
+            text = "📢 NOTICE: $nMsg"; textSize = 12f; typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(if (isLightGlass) android.graphics.Color.parseColor("#991B1B") else android.graphics.Color.parseColor("#FF8A80"))
+            background = RogLiquidGlass.glassPill(this@MainActivity, isLightGlass, android.graphics.Color.parseColor("#FF1744"))
+            setPadding(dp(12), dp(8), dp(12), dp(8)); layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
+        })
 
         val navRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
@@ -208,7 +239,7 @@ class MainActivity : Activity() {
         })
         gameSpaceCard.addView(gsHead)
         emptyGamesText = TextView(this).apply {
-            text = "Koi game add nahi hai. '+ ADD GAME' par tap karke Free Fire, BGMI ya koi bhi game jodein."
+            text = "No games added yet. Tap '+ ADD GAME' to add Free Fire, BGMI, or any game."
             textSize = 13f; setTextColor(colSilver); setPadding(0, dp(8), 0, dp(2))
         }
         gameSpaceCard.addView(emptyGamesText)
@@ -372,7 +403,7 @@ class MainActivity : Activity() {
             val res = GamingEngine.toggleFloatingHud(this)
             if (res == "NEED_OVERLAY_PERM") {
                 startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
-                toast("Display over other apps permission allow karein")
+                toast("Please allow 'Display over other apps' permission")
             } else log(res)
         })
         actionCard.addView(boostButton("FREE: DNS PING & LAG STABILIZER", "Lowers network jitter & checks latency", false, activeTheme.secondary, Color.parseColor("#1D4ED8")) {
@@ -402,7 +433,7 @@ class MainActivity : Activity() {
         actionCard.addView(boostButton("PRO: ART GAME COMPILER (ZERO STUTTER)", "Compiles Free Fire/BGMI shaders for butter FPS", true, activeTheme.primary, activeTheme.secondary) {
             val games = getTargetGamePackages()
             if (games.isEmpty()) {
-                log("Pehle MY GAME SPACE mein apna game add karein!")
+                log("Please add your game in MY GAME SPACE first!")
             } else {
                 log("Compiling ${games.size} game(s) for zero-stutter FPS...")
                 Thread {
@@ -416,16 +447,20 @@ class MainActivity : Activity() {
             val res = GamingEngine.toggleProCrosshair(this)
             if (res == "NEED_OVERLAY_PERM") {
                 startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
-                toast("Display over other apps permission allow karein")
+                toast("Please allow 'Display over other apps' permission")
             } else log(res)
         })
         actionCard.addView(boostButton("PRO: HYPER TOUCH & GPU TURBO (7/7)", "Max touch sensitivity + 0.25x ultra-fast response", true, activeTheme.primary, activeTheme.secondary) {
             log(GamingEngine.applyHyperTouchAndGpu(selectedMode))
         })
+                actionCard.addView(boostButton("FREE: LIVE SERVER PING & JITTER TEST", "Check real-time ping to 1.1.1.1 & 8.8.8.8 gaming servers", false) { RogLiquidGlass.showPingTester(this) })
+        actionCard.addView(boostButton("FREE: TOUCH RESPONSE & INPUT BOOSTER", "Boosts screen pointer speed & reduces touch latency", false) { toast("Touch Response Boosted! (${GamingEngine.runPrivileged("settings put system pointer_speed 7")})") })
+        actionCard.addView(boostButton("PRO: 0.25x ULTRA-FAST SYSTEM ANIMATIONS", "Eliminates transition lag for instant game switching", true) { toast("0.25x Ultra-Fast Animations Applied! (${GamingEngine.runPrivileged("settings put global window_animation_scale 0.25; settings put global transition_animation_scale 0.25; settings put global animator_duration_scale 0.25")})") })
+        actionCard.addView(boostButton("PRO: THERMAL THROTTLE GUARD & PRIORITY", "Forces active game bucket & trims thermal load", true) { val g = getTargetGamePackages(); toast("Thermal Guard Active! (${GamingEngine.runPrivileged(if (g.isEmpty()) "pm trim-caches 512M" else g.joinToString("; ") { "am set-standby-bucket $it active" })})") })
         boostCol.addView(actionCard)
 
         consoleLog = TextView(this).apply {
-            text = "> ROG HUB v4.0 Ready."; textSize = 13f; typeface = Typeface.MONOSPACE; setTextColor(activeTheme.accent)
+            text = "> ROG HUB v5.1.0 Liquid Glass Ready."; textSize = 13f; typeface = Typeface.MONOSPACE; setTextColor(activeTheme.accent)
             background = styledCard(Color.argb(185, 8, 8, 16), 90, 14f); setPadding(dp(12), dp(12), dp(12), dp(12))
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
         }
@@ -529,7 +564,7 @@ class MainActivity : Activity() {
             setOnClickListener { redeemGiftToken() }
         })
         redeemStatusText = TextView(this).apply {
-            text = "1 Code = Sirf 1 Phone par chalega • 30 din baad expire hoga • Reinstall par bhi restore ho jaayega."
+            text = "1 Code = Valid for 1 Device Only • Expires in 30 Days • Auto-restores on reinstall."
             textSize = 12f; setTextColor(colSilver); setPadding(0, dp(8), 0, dp(2))
         }
         giftCard.addView(redeemStatusText)
@@ -667,6 +702,10 @@ class MainActivity : Activity() {
         admCard.addView(scopeRow)
 
         // 2. VIP Gift Code Generator
+                admCard.addView(TextView(this).apply { text = "3. OWNER BROADCAST NOTICE:"; textSize = 13f; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(android.graphics.Color.parseColor("#00E5FF")); setPadding(0, dp(14), 0, dp(6)) })
+        val nIn = android.widget.EditText(this).apply { hint = "Banner message for all users (blank = clear)"; setText(RogLiquidGlass.getNotice(this@MainActivity)); textSize = 13f; setTextColor(if (isLightGlass) android.graphics.Color.BLACK else android.graphics.Color.WHITE) }
+        admCard.addView(nIn)
+        admCard.addView(Button(this).apply { text = "SAVE BROADCAST NOTICE"; setOnClickListener { RogLiquidGlass.setNotice(this@MainActivity, nIn.text.toString()); recreate() } })
         admCard.addView(TextView(this).apply { text = "2. GENERATE 1-DEVICE VIP CODE (30 DAYS):"; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colEmerald); setPadding(0, dp(14), 0, dp(6)) })
         generatedCodeText = TextView(this).apply {
             text = prefs.getString("last_gift_code", "Tap Generate to create 1-device VIP token")
@@ -792,7 +831,7 @@ class MainActivity : Activity() {
             }
         })
         inspectResultText = TextView(this).apply {
-            text = "Kisi bhi user ka Device ID ya VIP code daal kar check karein."; textSize = 12f; setTextColor(colSilver); setPadding(0, dp(6), 0, dp(4))
+            text = "Enter any user's Device ID or VIP Code to verify status."; textSize = 12f; setTextColor(colSilver); setPadding(0, dp(6), 0, dp(4))
         }
         admCard.addView(inspectResultText)
 
@@ -884,7 +923,7 @@ class MainActivity : Activity() {
             .filter { (it.flags and ApplicationInfo.FLAG_SYSTEM) == 0 || gameHints.any { h -> it.packageName.lowercase().contains(h) } }
             .sortedWith(compareBy({ ai -> !gameHints.any { h -> ai.packageName.lowercase().contains(h) } }, { ai -> pm.getApplicationLabel(ai).toString().lowercase() }))
 
-        if (installed.isEmpty()) { toast("Koi launchable app nahi mila"); return }
+        if (installed.isEmpty()) { toast("No launchable apps found"); return }
         val names = installed.map { pm.getApplicationLabel(it).toString() }.toTypedArray()
 
         AlertDialog.Builder(this)
@@ -1005,7 +1044,7 @@ class MainActivity : Activity() {
     private fun launchUpiPayment() {
         val upi = getAdminUpi()
         if (upi == "set-your-upi@okaxis") {
-            toast("Pehle Admin Panel (Password: RIYAL) mein apni UPI ID set karein!")
+            toast("Please set your UPI ID in the Admin Panel first!")
             return
         }
         val uri = Uri.parse("upi://pay?pa=${Uri.encode(upi)}&pn=ROG%20HUB%20PRO&am=150&cu=INR&tn=ROGHUB150")
