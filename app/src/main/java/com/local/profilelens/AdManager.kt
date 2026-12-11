@@ -29,6 +29,7 @@ object AdManager {
     private var initializedId: String? = null
     private var initializedTest: Boolean? = null
     private var rewardedReady = false
+    private var isFallbackAd = false
     private var rewardedAd: StartAppAd? = null
     private var appCtx: Context? = null
     private var bannerView: View? = null
@@ -147,12 +148,14 @@ object AdManager {
         bannerView = null
     }
 
-    fun loadRewarded() {
+    fun loadRewarded(useFallback: Boolean = false) {
         val ctx = appCtx ?: return
         try {
             val ad = StartAppAd(ctx)
             rewardedAd = ad
-            ad.loadAd(StartAppAd.AdMode.REWARDED_VIDEO, object : AdEventListener {
+            isFallbackAd = useFallback
+            val mode = if (useFallback) StartAppAd.AdMode.AUTOMATIC else StartAppAd.AdMode.REWARDED_VIDEO
+            ad.loadAd(mode, object : AdEventListener {
                 override fun onReceiveAd(a: Ad) {
                     rewardedReady = true
                     lastAdError = ""
@@ -160,14 +163,21 @@ object AdManager {
                 }
                 override fun onFailedToReceiveAd(a: Ad?) {
                     rewardedReady = false
-                    lastAdError = a?.errorMessage ?: "NO_FILL"
+                    val rawErr = a?.errorMessage ?: "NO_FILL"
+                    lastAdError = rawErr.replace("https://sdk-exchange.startappservice.com/1.5/", "")
                     handler.post {
                         syncUiState()
-                        appCtx?.let { c ->
-                            Toast.makeText(c, "Start.io: $lastAdError", Toast.LENGTH_SHORT).show()
+                        if (vipCheckRef?.invoke() != true) {
+                            appCtx?.let { c ->
+                                Toast.makeText(c, "Start.io Err: $lastAdError", Toast.LENGTH_LONG).show()
+                            }
                         }
                     }
-                    handler.postDelayed({ loadRewarded() }, 5000L)
+                    if (!useFallback) {
+                        handler.postDelayed({ loadRewarded(true) }, 3000L)
+                    } else {
+                        handler.postDelayed({ loadRewarded(false) }, 15000L)
+                    }
                 }
             })
         } catch (e: Exception) {
@@ -183,33 +193,34 @@ object AdManager {
         val ad = rewardedAd
         if (ad == null || !rewardedReady) {
             Toast.makeText(act, "Ad load ho raha hai, 3 sec baad dabayein...", Toast.LENGTH_SHORT).show()
-            loadRewarded()
+            loadRewarded(false)
             return
         }
         var done = false
+        var shown = false
         ad.setVideoListener(object : VideoListener {
             override fun onVideoCompleted() { done = true }
         })
         ad.showAd(object : AdDisplayListener {
             override fun adHidden(a: Ad) {
                 rewardedReady = false
-                if (done) {
+                if (done || (isFallbackAd && shown)) {
                     act.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).edit()
                         .putLong(KEY_AD_FREE_UNTIL, System.currentTimeMillis() + TWO_HOURS_MS)
                         .apply()
                     destroyBanner()
                     Toast.makeText(act, "2 Hours Ad-Free Activated!", Toast.LENGTH_SHORT).show()
                 }
-                loadRewarded()
+                loadRewarded(false)
                 syncUiState()
             }
-            override fun adDisplayed(a: Ad) {}
+            override fun adDisplayed(a: Ad) { shown = true }
             override fun adClicked(a: Ad) {}
             override fun adNotDisplayed(a: Ad) {
                 rewardedReady = false
                 lastAdError = a.errorMessage ?: "ERR"
                 Toast.makeText(act, "Ad Error: $lastAdError", Toast.LENGTH_SHORT).show()
-                loadRewarded()
+                loadRewarded(false)
                 syncUiState()
             }
         })
