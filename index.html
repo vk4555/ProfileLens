@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ROG HUB — Official Gaming Utility & Live FPS HUD</title>
+<style>
+  :root {
+    --bg: #05050a;
+    --primary: #ff1e42;
+    --secondary: #8b5cf6;
+    --accent: #00f0ff;
+    --emerald: #10b981;
+    --glass: rgba(20, 14, 30, 0.68);
+    --border: rgba(255, 255, 255, 0.14);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+  body { background: var(--bg); color: #fff; overflow-x: hidden; line-height: 1.5; }
+  .orb { position: fixed; border-radius: 50%; filter: blur(90px); z-index: -1; opacity: 0.45; pointer-events: none; }
+  .orb-1 { width: 320px; height: 320px; background: var(--primary); top: -80px; left: -60px; }
+  .orb-2 { width: 300px; height: 300px; background: var(--secondary); top: 38%; right: -80px; }
+  .orb-3 { width: 320px; height: 320px; background: var(--accent); bottom: -90px; left: 15%; opacity: 0.3; }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 18px 16px 60px; }
+  .glass { background: var(--glass); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border: 1px solid var(--border); border-radius: 20px; }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; margin-bottom: 24px; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo-box { background: linear-gradient(135deg, var(--primary), var(--secondary)); font-weight: 900; padding: 10px 14px; border-radius: 12px; letter-spacing: 1px; font-size: 16px; }
+  .ver-pill { font-size: 12px; color: var(--accent); font-weight: 700; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 14px 24px; border-radius: 14px; font-weight: 800; text-decoration: none; color: #fff; border: 1px solid rgba(255,255,255,0.2); cursor: pointer; transition: transform 0.15s, box-shadow 0.15s; }
+  .btn:active { transform: scale(0.97); }
+  .btn-main { background: linear-gradient(90deg, var(--primary), var(--secondary)); box-shadow: 0 8px 28px rgba(255, 30, 66, 0.35); font-size: 16px; }
+  .btn-sub { background: rgba(255,255,255,0.07); font-size: 14px; }
+  .hero { text-align: center; padding: 34px 20px; margin-bottom: 24px; }
+  .tag { display: inline-block; padding: 6px 14px; border-radius: 99px; background: rgba(0, 240, 255, 0.12); color: var(--accent); font-size: 12px; font-weight: 800; letter-spacing: 0.8px; margin-bottom: 14px; border: 1px solid rgba(0,240,255,0.3); }
+  h1 { font-size: clamp(28px, 6vw, 44px); font-weight: 900; line-height: 1.15; margin-bottom: 12px; }
+  h1 span { background: linear-gradient(90deg, var(--primary), var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .hero p { color: #cbd5e1; max-width: 600px; margin: 0 auto 22px; font-size: 15px; }
+  .cta-row { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-bottom: 16px; }
+  .meta-line { font-size: 12px; color: #94a3b8; }
+  .demo-box { padding: 20px; margin-bottom: 24px; text-align: center; }
+  .hud-preview { display: inline-block; padding: 10px 20px; border-radius: 99px; background: rgba(8, 8, 16, 0.92); border: 2px solid var(--emerald); color: var(--emerald); font-weight: 800; font-size: 14px; margin: 12px 0; }
+  .aim-stage { height: 110px; margin: 10px auto; max-width: 340px; border-radius: 16px; background: radial-gradient(circle, rgba(139,92,246,0.22), rgba(5,5,10,0.95)); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 34px; color: var(--accent); text-shadow: 0 0 12px var(--primary); }
+  .chip-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
+  .chip { padding: 8px 14px; border-radius: 10px; background: rgba(255,255,255,0.08); border: 1px solid var(--border); color: #fff; font-weight: 700; cursor: pointer; font-size: 13px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-bottom: 24px; }
+  .card { padding: 22px; }
+  .card h3 { font-size: 20px; margin-bottom: 6px; }
+  .price { font-size: 28px; font-weight: 900; margin-bottom: 14px; }
+  .price span { font-size: 14px; font-weight: 600; color: #94a3b8; }
+  ul.feat { list-style: none; margin-bottom: 18px; }
+  ul.feat li { padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 14px; color: #e2e8f0; }
+  .steps { padding: 22px; margin-bottom: 24px; }
+  .step-item { display: flex; gap: 12px; align-items: flex-start; margin-top: 14px; }
+  .step-num { min-width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(135deg, var(--primary), var(--secondary)); display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 14px; }
+  details { padding: 14px 18px; margin-bottom: 10px; cursor: pointer; }
+  summary { font-weight: 700; font-size: 15px; }
+  details p { margin-top: 8px; color: #cbd5e1; font-size: 14px; }
+  footer { text-align: center; color: #64748b; font-size: 13px; margin-top: 30px; }
+</style>
+</head>
+<body>
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
+<div class="orb orb-3"></div>
+
+<div class="wrap">
+  <header class="glass">
+    <div class="brand">
+      <div class="logo-box">ROG</div>
+      <div>
+        <div style="font-weight:900;font-size:18px;letter-spacing:0.5px;">ROG HUB</div>
+        <div class="ver-pill" id="verText">v5.1.0-ROG • OFFICIAL RELEASE</div>
+      </div>
+    </div>
+    <a class="btn btn-main" style="padding:10px 16px;font-size:13px;" href="https://github.com/vk4555/ProfileLens/releases/latest/download/ROG-HUB.apk">DOWNLOAD APK</a>
+  </header>
+
+  <section class="hero glass">
+    <div class="tag">ANDROID GAMING UTILITY & LIVE HUD</div>
+    <h1>Next-Level <span>Smoothness</span> & Live FPS Control</h1>
+    <p>Built for competitive mobile gamers. Monitor real-time FPS, lock peak refresh rates, optimize background RAM, and dominate with custom center-screen Aim Crosshairs.</p>
+    <div class="cta-row">
+      <a class="btn btn-main" href="https://github.com/vk4555/ProfileLens/releases/latest/download/ROG-HUB.apk">⬇ DOWNLOAD ROG HUB APK</a>
+      <a class="btn btn-sub" href="#vip-plans">VIEW VIP PRO (₹150/MO)</a>
+    </div>
+    <div class="meta-line">Supports Android 8.0 – 16 • Root, Shizuku & Non-Root Modes • Built-in OTA Updates</div>
+  </section>
+
+  <section class="demo-box glass">
+    <h2 style="font-size:19px;">Interactive HUD & Crosshair Preview</h2>
+    <p style="font-size:13px;color:#94a3b8;">Tap buttons below to preview the in-game overlay tools</p>
+    <div class="hud-preview" id="hudDemo">ROG • 120 FPS • 32.4°C • 3.8GB FREE</div>
+    <div class="aim-stage" id="aimDemo">⊕</div>
+    <div class="chip-row">
+      <button class="chip" onclick="setAim('⊕')">Aim ⊕</button>
+      <button class="chip" onclick="setAim('┼')">Aim ┼</button>
+      <button class="chip" onclick="setAim('◉')">Aim ◉</button>
+      <button class="chip" onclick="setAim('⌖')">Aim ⌖</button>
+      <button class="chip" onclick="toggleFps()">Test FPS Color</button>
+    </div>
+  </section>
+
+  <section class="grid" id="vip-plans">
+    <div class="card glass">
+      <h3 style="color:var(--accent);">FREE EDITION</h3>
+      <div class="price">₹0 <span>/ Forever</span></div>
+      <ul class="feat">
+        <li>✓ Real-Time Color-Coded Live FPS HUD</li>
+        <li>✓ Draggable HUD Size Switcher (S / M / L)</li>
+        <li>✓ Turbo RAM & Background Cache Cleaner</li>
+        <li>✓ DNS Ping & Latency Stabilizer</li>
+        <li>✓ My Game Space Quick Launcher</li>
+      </ul>
+      <a class="btn btn-sub" style="width:100%;" href="https://github.com/vk4555/ProfileLens/releases/latest/download/ROG-HUB.apk">DOWNLOAD FREE APK</a>
+    </div>
+
+    <div class="card glass" style="border-color:rgba(255,30,66,0.55);">
+      <h3 style="color:var(--primary);">VIP PRO EDITION</h3>
+      <div class="price">₹150 <span>/ 30 Days</span></div>
+      <ul class="feat">
+        <li>⚡ 120Hz / 90Hz Peak Refresh Rate Lock</li>
+        <li>⚡ Fixed CPU Performance & Game Mode</li>
+        <li>⚡ ART Speed-Profile Game Shader Compiler</li>
+        <li>⚡ 4-Style Tactical Aim Crosshair Overlay</li>
+        <li>⚡ Hyper Touch Response (7/7) & GPU Turbo</li>
+        <li>🔒 1-Device Hardware Lock + Reinstall Restore</li>
+      </ul>
+      <a class="btn btn-main" style="width:100%;" href="#activate">GET VIP PRO ACCESS</a>
+    </div>
+  </section>
+
+  <section class="steps glass" id="activate">
+    <h2 style="font-size:20px;">How to Activate VIP Pro (30 Days)</h2>
+    <div class="step-item">
+      <div class="step-num">1</div>
+      <div><strong>Install ROG HUB APK:</strong> Download and open the app on your Android phone.</div>
+    </div>
+    <div class="step-item">
+      <div class="step-num">2</div>
+      <div><strong>Pay ₹150 via UPI Inside App:</strong> Open the <b>2. PRO ₹150</b> tab, pay via UPI, and upload your payment screenshot with UTR—or enter your <b>ROG-VIP</b> activation code.</div>
+    </div>
+    <div class="step-item">
+      <div class="step-num">3</div>
+      <div><strong>Auto-Locked to Your Device:</strong> Your VIP license binds to your Device ID for 30 days and automatically restores even if you reinstall the app.</div>
+    </div>
+  </section>
+
+  <section>
+    <details class="glass">
+      <summary>Does ROG HUB work without Root?</summary>
+      <p>Yes. ROG HUB includes a 4-in-1 execution engine supporting Non-Root Standard mode, Shizuku wireless ADB mode, and Root mode.</p>
+    </details>
+    <details class="glass">
+      <summary>What happens to my ₹150 VIP plan if I uninstall the app?</summary>
+      <p>Your license is synced to your unique Device ID in our cloud ledger. Reinstall ROG HUB anytime and tap <b>RESTORE LICENSE</b> to get your remaining days back.</p>
+    </details>
+  </section>
+
+  <footer>ROG HUB Official • Built for Mobile Gamers</footer>
+</div>
+
+<script>
+  function setAim(sym) { document.getElementById('aimDemo').textContent = sym; }
+  let highFps = true;
+  function toggleFps() {
+    highFps = !highFps;
+    const h = document.getElementById('hudDemo');
+    if (highFps) {
+      h.textContent = 'ROG • 120 FPS • 32.4°C • 3.8GB FREE';
+      h.style.color = '#10b981'; h.style.borderColor = '#10b981';
+    } else {
+      h.textContent = 'ROG • 42 FPS • 36.1°C • 2.1GB FREE';
+      h.style.color = '#f59e0b'; h.style.borderColor = '#f59e0b';
+    }
+  }
+  fetch('version.json?t=' + Date.now()).then(r => r.json()).then(d => {
+    if (d.versionName) document.getElementById('verText').textContent = 'v' + d.versionName + ' • OFFICIAL RELEASE';
+  }).catch(() => {});
+</script>
+</body>
+</html>
