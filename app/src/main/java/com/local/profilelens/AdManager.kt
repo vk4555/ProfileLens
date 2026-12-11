@@ -161,7 +161,13 @@ object AdManager {
                 override fun onFailedToReceiveAd(a: Ad?) {
                     rewardedReady = false
                     lastAdError = a?.errorMessage ?: "NO_FILL"
-                    handler.post { syncUiState() }
+                    handler.post {
+                        syncUiState()
+                        appCtx?.let { c ->
+                            Toast.makeText(c, "Start.io: $lastAdError", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                    handler.postDelayed({ loadRewarded() }, 5000L)
                 }
             })
         } catch (e: Exception) {
