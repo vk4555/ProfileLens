@@ -170,6 +170,8 @@ object AdManager {
         }
     }
 
+    fun watchAdForTwoHours(activity: Activity? = null) = showRewarded(activity)
+
     fun showRewarded(activity: Activity? = null) {
         val act = activity ?: (bannerSlotRef?.context as? Activity) ?: return
         val ad = rewardedAd
