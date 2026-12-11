@@ -21,12 +21,14 @@ object RogLiquidGlass {
     fun getNotice(c: Context) = c.getSharedPreferences(PREF, 0).getString("notice", "") ?: ""
     fun setNotice(c: Context, m: String) = c.getSharedPreferences(PREF, 0).edit().putString("notice", m.trim()).apply()
 
-    fun enableHighRefreshRate(a: Activity): Int = try {
+    fun enableHighRefreshRate(a: Activity): Int {
+        return try {
         val d = if (Build.VERSION.SDK_INT >= 30) a.display else @Suppress("DEPRECATION") a.windowManager.defaultDisplay
         val best = d?.supportedModes?.maxByOrNull { it.refreshRate } ?: return 60
         a.window.attributes = a.window.attributes.apply { preferredDisplayModeId = best.modeId }
         best.refreshRate.toInt()
     } catch (_: Exception) { 60 }
+    }
 
     fun screenBg(light: Boolean) = GradientDrawable(
         GradientDrawable.Orientation.TL_BR,
