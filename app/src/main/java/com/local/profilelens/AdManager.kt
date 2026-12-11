@@ -149,6 +149,7 @@ object AdManager {
     }
 
     fun loadRewarded(useFallback: Boolean = false) {
+        if (vipCheckRef?.invoke() == true) return
         val ctx = appCtx ?: return
         try {
             val ad = StartAppAd(ctx)
@@ -167,11 +168,6 @@ object AdManager {
                     lastAdError = rawErr.replace("https://sdk-exchange.startappservice.com/1.5/", "")
                     handler.post {
                         syncUiState()
-                        if (vipCheckRef?.invoke() != true) {
-                            appCtx?.let { c ->
-                                Toast.makeText(c, "Start.io Err: $lastAdError", Toast.LENGTH_LONG).show()
-                            }
-                        }
                     }
                     if (!useFallback) {
                         handler.postDelayed({ loadRewarded(true) }, 3000L)
@@ -252,7 +248,7 @@ object AdManager {
             btn.text = "EXTEND +2 HOURS (WATCH 1 AD)"
         } else {
             val tag = if (isTestMode(ctx)) "TEST MODE" else "LIVE ADS"
-            status.text = if (rewardedReady) "FREE MODE ($tag) • VIDEO AD READY" else "FREE MODE ($tag) • LOADING AD..."
+            status.text = when { rewardedReady -> "FREE MODE ($tag) • AD READY"; lastAdError.contains("204") -> "FREE MODE ($tag) • CHECKING ADS..."; else -> "FREE MODE ($tag) • LOADING AD..." }
             btn.text = "WATCH 1 AD -> 2 HOURS AD-FREE"
             if (ctx is Activity && initializedId != null && bannerView == null) loadBanner(ctx)
         }
