@@ -454,9 +454,9 @@ class MainActivity : Activity() {
             log(GamingEngine.applyHyperTouchAndGpu(selectedMode))
         })
                 actionCard.addView(boostButton("FREE: LIVE SERVER PING & JITTER TEST", "Check real-time ping to 1.1.1.1 & 8.8.8.8 gaming servers", false) { RogLiquidGlass.showPingTester(this) })
-        actionCard.addView(boostButton("FREE: TOUCH RESPONSE & INPUT BOOSTER", "Boosts screen pointer speed & reduces touch latency", false) { toast("Touch Response Boosted! (${GamingEngine.runPrivileged("settings put system pointer_speed 7")})") })
-        actionCard.addView(boostButton("PRO: 0.25x ULTRA-FAST SYSTEM ANIMATIONS", "Eliminates transition lag for instant game switching", true) { toast("0.25x Ultra-Fast Animations Applied! (${GamingEngine.runPrivileged("settings put global window_animation_scale 0.25; settings put global transition_animation_scale 0.25; settings put global animator_duration_scale 0.25")})") })
-        actionCard.addView(boostButton("PRO: THERMAL THROTTLE GUARD & PRIORITY", "Forces active game bucket & trims thermal load", true) { val g = getTargetGamePackages(); toast("Thermal Guard Active! (${GamingEngine.runPrivileged(if (g.isEmpty()) "pm trim-caches 512M" else g.joinToString("; ") { "am set-standby-bucket $it active" })})") })
+        actionCard.addView(boostButton("FREE: TOUCH RESPONSE & INPUT BOOSTER", "Boosts screen pointer speed & reduces touch latency", false) { toast("Touch Response Boosted! (${GamingEngine.runPrivileged("settings put system pointer_speed 7", selectedMode)})") })
+        actionCard.addView(boostButton("PRO: 0.25x ULTRA-FAST SYSTEM ANIMATIONS", "Eliminates transition lag for instant game switching", true) { toast("0.25x Ultra-Fast Animations Applied! (${GamingEngine.runPrivileged("settings put global window_animation_scale 0.25; settings put global transition_animation_scale 0.25; settings put global animator_duration_scale 0.25", selectedMode)})") })
+        actionCard.addView(boostButton("PRO: THERMAL THROTTLE GUARD & PRIORITY", "Forces active game bucket & trims thermal load", true) { val g = getTargetGamePackages(); toast("Thermal Guard Active! (${GamingEngine.runPrivileged(if (g.isEmpty()) "pm trim-caches 512M" else g.joinToString("; ") { "am set-standby-bucket $it active" }, selectedMode)})") })
         boostCol.addView(actionCard)
 
         consoleLog = TextView(this).apply {
