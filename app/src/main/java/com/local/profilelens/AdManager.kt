@@ -184,42 +184,25 @@ object AdManager {
 
     fun watchAdForTwoHours(activity: Activity? = null) = showRewarded(activity)
 
+    private const val KEY_VIP_TRIAL_UNTIL = "vip_trial_until"
+    fun remainingVipTrialMs(c: Context) = (c.getSharedPreferences(PREF_NAME, 0).getLong(KEY_VIP_TRIAL_UNTIL, 0L) - System.currentTimeMillis()).coerceAtLeast(0L)
+    fun isVipTrialActive(c: Context) = remainingVipTrialMs(c) > 0L
+    private fun grantAdRewardPass(c: Context) {
+        val pf = c.getSharedPreferences(PREF_NAME, 0); val now = System.currentTimeMillis()
+        pf.edit().putLong(KEY_AD_FREE_UNTIL, pf.getLong(KEY_AD_FREE_UNTIL, 0L).coerceAtLeast(now) + 7200000L).putLong(KEY_VIP_TRIAL_UNTIL, pf.getLong(KEY_VIP_TRIAL_UNTIL, 0L).coerceAtLeast(now) + 1800000L).apply()
+        handler.post { syncUiState(); Toast.makeText(c, "Unlocked: 30-Min VIP PRO Trial + 2-Hour Ad-Free!", Toast.LENGTH_LONG).show() }
+    }
     fun showRewarded(activity: Activity? = null) {
-        val act = activity ?: (bannerSlotRef?.context as? Activity) ?: return
-        val ad = rewardedAd
-        if (ad == null || !rewardedReady) {
-            Toast.makeText(act, "Ad load ho raha hai, 3 sec baad dabayein...", Toast.LENGTH_SHORT).show()
-            loadRewarded(false)
-            return
-        }
-        var done = false
-        var shown = false
-        ad.setVideoListener(object : VideoListener {
-            override fun onVideoCompleted() { done = true }
+        val ctx = activity ?: appCtx ?: return; val ad = rewardedAd
+        if (!rewardedReady || ad == null) { Toast.makeText(ctx, "Ad is loading, please tap again in 3 seconds...", Toast.LENGTH_SHORT).show(); loadRewarded(false); return }
+        rewardedReady = false; var disp = false; var rew = false
+        val ok = ad.showAd(object : AdDisplayListener {
+            override fun adDisplayed(a: Ad) { disp = true }
+            override fun adClicked(a: Ad) { if (!rew) { rew = true; grantAdRewardPass(ctx) } }
+            override fun adHidden(a: Ad) { if (disp && !rew) { rew = true; grantAdRewardPass(ctx) }; handler.postDelayed({ loadRewarded(false) }, 1500L) }
+            override fun adNotDisplayed(a: Ad) { handler.post { syncUiState() }; loadRewarded(true) }
         })
-        ad.showAd(object : AdDisplayListener {
-            override fun adHidden(a: Ad) {
-                rewardedReady = false
-                if (done || (isFallbackAd && shown)) {
-                    act.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).edit()
-                        .putLong(KEY_AD_FREE_UNTIL, System.currentTimeMillis() + TWO_HOURS_MS)
-                        .apply()
-                    destroyBanner()
-                    Toast.makeText(act, "2 Hours Ad-Free Activated!", Toast.LENGTH_SHORT).show()
-                }
-                loadRewarded(false)
-                syncUiState()
-            }
-            override fun adDisplayed(a: Ad) { shown = true }
-            override fun adClicked(a: Ad) {}
-            override fun adNotDisplayed(a: Ad) {
-                rewardedReady = false
-                lastAdError = a.errorMessage ?: "ERR"
-                Toast.makeText(act, "Ad Error: $lastAdError", Toast.LENGTH_SHORT).show()
-                loadRewarded(false)
-                syncUiState()
-            }
-        })
+        if (ok) { try { ad.setVideoListener { if (!rew) { rew = true; grantAdRewardPass(ctx) } } } catch (_: Exception) {} } else loadRewarded(true)
     }
 
     fun remainingAdFreeMs(ctx: Context): Long {
@@ -234,6 +217,8 @@ object AdManager {
         val status = statusTextRef ?: return
         val btn = actionBtnRef ?: return
         val ctx = status.context
+        val tr = remainingVipTrialMs(ctx)
+        if (tr > 0L) { destroyBanner(); val ts = tr / 1000L; status.text = String.format("VIP PRO TRIAL: %02dm %02ds LEFT • AD-FREE", ts / 60L, ts % 60L); btn.text = "EXTEND +30M VIP & +2H AD-FREE (1 AD)"; return }
         if (vipCheckRef?.invoke() == true) {
             destroyBanner()
             status.text = "STATUS: VIP PRO ACTIVE • AD-FREE FOREVER"

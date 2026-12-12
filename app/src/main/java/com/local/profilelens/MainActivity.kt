@@ -145,7 +145,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(12) }
         }
         tCol.addView(TextView(this).apply {
-            text = "ROG HUB • v5.1.0-ROG"; textSize = 22f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colWhite); letterSpacing = 0.08f
+            text = "ROG HUB • v5.1.1-ROG"; textSize = 22f; typeface = Typeface.DEFAULT_BOLD; setTextColor(colWhite); letterSpacing = 0.08f
         })
         modeStatusText = TextView(this).apply {
             text = "ENGINE: DETECTING..."; textSize = 12f; typeface = Typeface.DEFAULT_BOLD; setTextColor(activeTheme.accent)
@@ -176,7 +176,7 @@ class MainActivity : Activity() {
         glassBar.addView(pill("ℹ ABOUT", "#FF1744") {
             val vip = try { tierBadge.text.toString().contains("VIP", true) } catch (_: Exception) { false }
             val id = try { android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.ANDROID_ID) ?: "UNKNOWN" } catch (_: Exception) { "UNKNOWN" }
-            RogLiquidGlass.showAboutDialog(this, "v5.1.0-ROG", id, vip, activeHz)
+            RogLiquidGlass.showAboutDialog(this, "v5.1.1-ROG", id, vip, activeHz)
         }.apply { (layoutParams as LinearLayout.LayoutParams).rightMargin = 0 })
         mainCol.addView(glassBar)
         val nMsg = RogLiquidGlass.getNotice(this)
@@ -1013,6 +1013,7 @@ class MainActivity : Activity() {
 
     private fun hasProAccess(): Boolean {
         if (prefs.getBoolean("admin_master", false)) return true
+        if (AdManager.isVipTrialActive(this)) return true
         return LicenseManager.getRemainingDays(this) > 0
     }
 
