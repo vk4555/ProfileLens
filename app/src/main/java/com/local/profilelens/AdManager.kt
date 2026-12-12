@@ -233,7 +233,7 @@ object AdManager {
             btn.text = "EXTEND +2 HOURS (WATCH 1 AD)"
         } else {
             val tag = if (isTestMode(ctx)) "TEST MODE" else "LIVE ADS"
-            status.text = when { rewardedReady -> "FREE MODE ($tag) • AD READY"; lastAdError.contains("204") -> "FREE MODE ($tag) • CHECKING ADS..."; else -> "FREE MODE ($tag) • LOADING AD..." }
+            status.text = when { rewardedReady -> "FREE MODE ($tag) • AD READY (${if (isFallbackAd) "FULLPAGE" else "VIDEO"})"; lastAdError.contains("204") -> "FREE MODE ($tag) • CHECKING ADS..."; else -> "FREE MODE ($tag) • LOADING AD..." }
             btn.text = "WATCH 1 AD -> 2 HOURS AD-FREE"
             if (ctx is Activity && initializedId != null && bannerView == null) loadBanner(ctx)
         }
