@@ -100,7 +100,6 @@ object AdManager {
         rewardedReady = false
         try {
             StartAppSDK.setTestAdsEnabled(test)
-            StartAppSDK.setTestAdsEnabled(true)
             StartAppSDK.initParams(activity.applicationContext, gid)
                 .setReturnAdsEnabled(false)
                 .init()
