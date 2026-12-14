@@ -4,6 +4,7 @@ on:
     branches: [ main ]
     paths:
       - 'index.html'
+      - '*.apk'
       - 'version.json'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
@@ -26,6 +27,7 @@ jobs:
         run: |
           mkdir -p _site
           cp index.html _site/
+          cp *.apk _site/ 2>/dev/null || true
           [ -f version.json ] && cp version.json _site/
           touch _site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
