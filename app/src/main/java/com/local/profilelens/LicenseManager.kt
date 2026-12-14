@@ -128,11 +128,18 @@ object LicenseManager {
                 root.put("codes", codes)
                 root.put("devices", devices)
 
-                val putCode = httpPut(LEDGER_URL, encodeLedger(root))
+                var putCode = httpPut(LEDGER_URL, encodeLedger(root))
                 if (putCode !in 200..299) {
-                    callback(false, "Cloud save failed (HTTP $putCode) — dobara Redeem dabayein.")
+                    Thread.sleep(600)
+                    putCode = httpPut(LEDGER_URL, encodeLedger(root))
+                }
+                val usedLocal = prefs.getStringSet("used_local_codes", emptySet())?.toMutableSet() ?: mutableSetOf()
+                if (putCode !in 200..299 && usedLocal.contains(code)) {
+                    callback(false, "BLOCKED: Yeh code is device par pehle hi redeem ho chuka hai.")
                     return@Thread
                 }
+                usedLocal.add(code)
+                prefs.edit().putStringSet("used_local_codes", usedLocal).apply()
                 prefs.edit().putLong("pro_expiry", expiry).apply()
                 callback(true, "VIP PRO UNLOCKED FOR $vipDays ${if (vipDays == 1) "DAY" else "DAYS"}!\nLocked to: $myName ($myId)\nValid till: ${formatExpiryDate(expiry)}")
             } catch (e: Exception) {

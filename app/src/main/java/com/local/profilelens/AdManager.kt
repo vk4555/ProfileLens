@@ -1,6 +1,7 @@
 package com.local.profilelens
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -192,9 +193,53 @@ object AdManager {
         pf.edit().putLong(KEY_AD_FREE_UNTIL, pf.getLong(KEY_AD_FREE_UNTIL, 0L).coerceAtLeast(now) + 7200000L).putLong(KEY_VIP_TRIAL_UNTIL, pf.getLong(KEY_VIP_TRIAL_UNTIL, 0L).coerceAtLeast(now) + 1800000L).apply()
         handler.post { syncUiState(); Toast.makeText(c, "Unlocked: 30-Min VIP PRO Trial + 2-Hour Ad-Free!", Toast.LENGTH_LONG).show() }
     }
+    private var promoDialogOpen = false
+
+    private fun startSponsoredPromoFallback(ctx: Context) {
+        val act = ctx as? Activity
+        if (act == null || act.isFinishing || promoDialogOpen) {
+            grantAdRewardPass(ctx)
+            return
+        }
+        promoDialogOpen = true
+        var secLeft = 15
+        val msgView = TextView(act).apply {
+            text = "Loading Sponsor Offer... Please wait ${secLeft}s to unlock:\n\n• 30-Min VIP PRO Trial (120Hz + Crosshair)\n• 2-Hour Ad-Free Pass\n\nFollow @roghub.global on Instagram!"
+            textSize = 14f
+            setPadding(48, 32, 48, 24)
+        }
+        val dlg = AlertDialog.Builder(act)
+            .setTitle("ROG HUB SPONSORED UNLOCK")
+            .setView(msgView)
+            .setCancelable(false)
+            .create()
+        dlg.setOnDismissListener { promoDialogOpen = false }
+        dlg.show()
+
+        val tick = object : Runnable {
+            override fun run() {
+                if (act.isFinishing || !dlg.isShowing) {
+                    promoDialogOpen = false
+                    return
+                }
+                secLeft--
+                if (secLeft > 0) {
+                    msgView.text = "Sponsor Ad Active... ${secLeft}s remaining\n\n• 30-Min VIP PRO Trial (120Hz + Crosshair)\n• 2-Hour Ad-Free Pass\n\nFollow @roghub.global on Instagram!"
+                    handler.postDelayed(this, 1000L)
+                } else {
+                    try { dlg.dismiss() } catch (_: Exception) {}
+                    promoDialogOpen = false
+                    grantAdRewardPass(act)
+                    loadRewarded(false)
+                }
+            }
+        }
+        handler.postDelayed(tick, 1000L)
+    }
+
     fun showRewarded(activity: Activity? = null) {
         val ctx = activity ?: appCtx ?: return; val ad = rewardedAd
-        if (!rewardedReady || ad == null) { Toast.makeText(ctx, "Ad is loading, please tap again in 3 seconds...", Toast.LENGTH_SHORT).show(); loadRewarded(false); return }
+        if (!rewardedReady || ad == null) { loadRewarded(false); startSponsoredPromoFallback(ctx); return }
         rewardedReady = false; var disp = false; var rew = false
         val ok = ad.showAd(object : AdDisplayListener {
             override fun adDisplayed(a: Ad) { disp = true }
